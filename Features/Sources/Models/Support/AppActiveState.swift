@@ -1,9 +1,9 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
-public import BaseSupport
+import BaseSupport
 public import Dependencies
 import Foundation
-public import Sharing
+import Sharing
 public import Tagged
 
 /**
@@ -43,44 +43,30 @@ public struct AppActiveState: Sendable {
 
 extension AppActiveState: DependencyKey {
 
-  @inlinable
-  static func validateNotAUv3() {
-#if DEBUG
-    @Shared(.isAUv3) var isAUv3
-    precondition(isAUv3 == false)
-#endif
-  }
-
   /// - returns: value to use in non-test situations
   public static var liveValue: Self {
     .init(
       setActiveSoundFontId: { value in
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         $activeStateValue.activeSoundFontId.withLock { $0 = value}
       },
       setActivePresetId: { value in
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         $activeStateValue.activePresetId.withLock { $0 = value}
       },
       setActiveTagId: { value in
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         $activeStateValue.activeTagId.withLock { $0 = value}
       },
       getActiveSoundFontId: {
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         return activeStateValue.activeSoundFontId
       },
       getActivePresetId: {
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         return activeStateValue.activePresetId
       },
       getActiveTagId: {
-        validateNotAUv3()
         @Shared(.appActiveStateValue) var activeStateValue
         return activeStateValue.activeTagId
       }
@@ -91,32 +77,26 @@ extension AppActiveState: DependencyKey {
   public static var previewValue: Self {
     .init(
       setActiveSoundFontId: { value in
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         $activeStateValue.activeSoundFontId.withLock { $0 = value}
       },
       setActivePresetId: { value in
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         $activeStateValue.activePresetId.withLock { $0 = value}
       },
       setActiveTagId: { value in
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         $activeStateValue.activeTagId.withLock { $0 = value}
       },
       getActiveSoundFontId: {
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         return activeStateValue.activeSoundFontId
       },
       getActivePresetId: {
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         return activeStateValue.activePresetId
       },
       getActiveTagId: {
-        validateNotAUv3()
         @Shared(.tmpActiveStateValue) var activeStateValue
         return activeStateValue.activeTagId
       }
