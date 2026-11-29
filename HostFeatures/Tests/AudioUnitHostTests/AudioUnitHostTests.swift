@@ -3,10 +3,10 @@ import AVFAudio
 import ComposableArchitecture
 import Foundation
 @testable import HostPresets
-import HostRoot
+@testable import HostRoot
 import HostSettings
 import HostSupport
-import HostSynths
+@testable import HostSynths
 import Sharing
 import Testing
 import TypedFullState
@@ -341,6 +341,84 @@ struct AudioUnitHostTests {
     secondContainer.show(controller)
     #expect(controller.parent === secondContainer)
     secondContainer.show(nil)
+  }
+
+  @Test("Single note sends a complete note-off after its duration")
+  func midiNoteCompletes() async {
+    let clock = TestClock()
+    let messages = LockIsolated<[[UInt8]]>([])
+    let playback = MIDIPlayback(send: { message in messages.withValue { $0.append(message) } }, clock: clock)
+    let task = Task { await playback.playNote() }
+    await clock.advance(by: .milliseconds(200))
+    await task.value
+    #expect(messages.value == [[0x90, 72, 127], [0x80, 72, 0]])
+  }
+
+  @Test("Cancelling a note releases it immediately")
+  func midiNoteCancellation() async {
+    let clock = TestClock()
+    let messages = LockIsolated<[[UInt8]]>([])
+    let playback = MIDIPlayback(send: { message in messages.withValue { $0.append(message) } }, clock: clock)
+    let task = Task { await playback.playNote() }
+    await clock.advance(by: .milliseconds(50))
+    task.cancel()
+    await task.value
+    #expect(messages.value == [[0x90, 72, 127], [0x80, 72, 0]])
+  }
+
+  @Test("Loop sends complete note-offs, including on cancellation")
+  func midiLoopCancellation() async {
+    let clock = TestClock()
+    let messages = LockIsolated<[[UInt8]]>([])
+    let playback = MIDIPlayback(send: { message in messages.withValue { $0.append(message) } }, clock: clock)
+    let task = Task { await playback.playLoop() }
+    await clock.advance(by: .milliseconds(550))
+    task.cancel()
+    await task.value
+    #expect(messages.value == [
+      [0x90, 60, 127], [0x80, 60, 0],
+      [0x90, 62, 127], [0x80, 62, 0]
+    ])
+  }
+
+  @Test("Audio session failure stops the pending playback")
+  func audioSessionFailure() async {
+    struct Failure: LocalizedError {
+      var errorDescription: String? { "Session unavailable" }
+    }
+    let store = TestStore(initialState: HostRoot.State()) { HostRoot() } withDependencies: {
+      $0.uuid = .incrementing
+      $0.hostSessionActivation.activate = { throw Failure() }
+    }
+    await store.send(.playButtonTapped) {
+      $0.songPlaying = true
+      $0.pendingPlayback = .loop(UUID(0))
+    }
+    await store.receive(\.audioSessionFailed) {
+      $0.songPlaying = false
+      $0.pendingPlayback = nil
+      $0.audioSessionError = "Session unavailable"
+    }
+    #expect(!store.state.engine.isRunning)
+  }
+
+  @Test("Stopping during activation ignores a late completion")
+  func cancelPendingAudioSession() async {
+    let store = TestStore(initialState: HostRoot.State()) { HostRoot() } withDependencies: {
+      $0.uuid = .incrementing
+      $0.hostSessionActivation.activate = { try await Task.sleep(for: .seconds(3600)) }
+    }
+    await store.send(.playButtonTapped) {
+      $0.songPlaying = true
+      $0.pendingPlayback = .loop(UUID(0))
+    }
+    await store.send(.playButtonTapped) {
+      $0.songPlaying = false
+      $0.pendingPlayback = nil
+    }
+    await store.receive(\.synthsList.stopLoops)
+    await store.send(.audioSessionActivated(UUID(0)))
+    #expect(!store.state.engine.isRunning)
   }
 
   @Test("Host presents settings on request")

@@ -29,6 +29,7 @@ public struct SynthButton {
   }
 
   @Shared(.activeAUv3) var activeAUv3
+  @Dependency(\.continuousClock) var clock
 
   public enum Action {
     case activateButtonTapped
@@ -60,6 +61,11 @@ public struct SynthButton {
       case .stopLoop: return stopLoop(&state)
       }
     }
+  }
+
+  private enum PlaybackID: Hashable {
+    case note(UUID)
+    case loop(UUID)
   }
 
   private enum CancelId: String, CaseIterable {
@@ -97,14 +103,15 @@ extension SynthButton {
   }
 
   private func playNote(_ state: inout State) -> Effect<Action> {
-    state.instance.audioUnit.auAudioUnit.playNote()
-    return .none
+    return .run { [audioUnit = state.instance.audioUnit.auAudioUnit, clock] _ in
+      await audioUnit.playNote(clock: clock)
+    }.cancellable(id: PlaybackID.note(state.id), cancelInFlight: true)
   }
 
   private func startLoop(_ state: inout State) -> Effect<Action> {
-    .run { [audioUnit = state.instance.audioUnit.auAudioUnit] send in
-      await audioUnit.playLoop()
-    }.cancellable(id: state.instance.id)
+    .run { [audioUnit = state.instance.audioUnit.auAudioUnit, clock] _ in
+      await audioUnit.playLoop(clock: clock)
+    }.cancellable(id: PlaybackID.loop(state.id), cancelInFlight: true)
   }
 
   private func stateChanged(_ state: inout State) -> Effect<Action> {
@@ -113,7 +120,7 @@ extension SynthButton {
   }
 
   private func stopLoop(_ state: inout State) -> Effect<Action> {
-    .cancel(id: state.instance.id)
+    .merge(.cancel(id: PlaybackID.loop(state.id)), .cancel(id: PlaybackID.note(state.id)))
   }
 }
 

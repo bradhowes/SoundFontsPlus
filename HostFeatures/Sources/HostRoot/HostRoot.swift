@@ -36,6 +36,8 @@ public struct HostRoot {
     public var synthsList: SynthsList.State
     public var presetsList: PresetsList.State
     public var songPlaying: Bool
+    public var pendingPlayback: PlaybackRequest?
+    public var audioSessionError: String?
     public let engine = AVAudioEngine()
 
     public init(instances: SynthsList.State? = nil, presets: PresetsList.State? = nil) {
@@ -45,17 +47,33 @@ public struct HostRoot {
     }
   }
 
+  public enum PlaybackRequest: Equatable, Sendable {
+    case note(UUID)
+    case loop(UUID)
+
+    var id: UUID {
+      switch self {
+      case .note(let id), .loop(let id): return id
+      }
+    }
+  }
+
   public enum Action: BindableAction {
     case binding(BindingAction<State>)
     case destination(PresentationAction<Destination.Action>)
     case initialize
     case synthsList(SynthsList.Action)
     case noteButtonTapped
+    case audioSessionActivated(UUID)
+    case audioSessionFailed(UUID, String)
     case playButtonTapped
     case presetsList(PresetsList.Action)
   }
 
   public init() {}
+
+  @Dependency(\.uuid) var uuid
+  @Dependency(\.hostSessionActivation) var activateAudioSession
 
   public var body: some ReducerOf<Self> {
     BindingReducer()
@@ -78,6 +96,13 @@ public struct HostRoot {
         return restoreActivePreset(&state)
       case .synthsList: return .none
       case .noteButtonTapped: return playNote(&state)
+      case .audioSessionActivated(let id): return audioSessionActivated(&state, id: id)
+      case .audioSessionFailed(let id, let message):
+        guard let request = state.pendingPlayback, request.id == id else { return .none }
+        state.pendingPlayback = nil
+        if case .loop = request { state.songPlaying = false }
+        state.audioSessionError = message
+        return .none
       case .playButtonTapped: return playButtonTapped(&state)
       case .presetsList(.delegate(.presetActivated(let fullStates))): return presetActivated(&state, fullStates: fullStates)
       case .presetsList(.delegate(.updateActivePresetRequested)): return updateActivePresetRequested(&state)
@@ -88,7 +113,7 @@ public struct HostRoot {
   }
 
   private enum CancelId {
-    case playLoop
+    case sessionActivation
   }
 }
 
@@ -113,6 +138,7 @@ extension HostRoot {
 
   private func instanceRemoved(_ state: inout State, instance: SynthInstance) -> Effect<Action> {
     let stopEffect = stopPlaying(&state)
+    instance.audioUnit.auAudioUnit.reset()
     state.engine.disconnectNodeOutput(instance.audioUnit)
     state.engine.detach(instance.audioUnit)
     return stopEffect
@@ -123,9 +149,8 @@ extension HostRoot {
   }
 
   private func playNote(_ state: inout State) -> Effect<Action> {
-    updateAudioSession(active: true)
-    startEngine(&state)
-    return .send(.synthsList(.playNote))
+    guard state.pendingPlayback == nil else { return .none }
+    return activateSession(&state, request: .note(uuid()))
   }
 
   private func presetActivated(_ state: inout State, fullStates: TypedFullStateCollection) -> Effect<Action> {
@@ -172,8 +197,15 @@ extension HostRoot {
   @discardableResult
   private func startEngine(_ state: inout State) -> Effect<Action> {
     guard !state.engine.isRunning else { return .none }
+    for row in state.synthsList.rows {
+      row.instance.audioUnit.auAudioUnit.reset()
+    }
     do {
       try state.engine.start()
+      // Flush notes whose note-off could not be rendered before the graph stopped.
+      for row in state.synthsList.rows {
+        row.instance.audioUnit.auAudioUnit.stopAllNotes()
+      }
       log.info("engine started")
     } catch {
       fatalError("Failed to start engine - \(error)")
@@ -182,21 +214,24 @@ extension HostRoot {
   }
 
   private func startPlaying(_ state: inout State) -> Effect<Action> {
-    updateAudioSession(active: true)
-    startEngine(&state)
+    guard state.pendingPlayback == nil else { return .none }
     state.songPlaying = true
-    return .send(.synthsList(.startLoops))
+    return activateSession(&state, request: .loop(uuid()))
   }
 
   @discardableResult
   private func stopPlaying(_ state: inout State) -> Effect<Action> {
+    state.pendingPlayback = nil
     if state.songPlaying == true {
       state.songPlaying = false
     }
     if state.engine.isRunning {
       state.engine.stop()
     }
-    return .send(.synthsList(.stopLoops))
+    for row in state.synthsList.rows {
+      row.instance.audioUnit.auAudioUnit.reset()
+    }
+    return .merge(.cancel(id: CancelId.sessionActivation), .send(.synthsList(.stopLoops)))
   }
 
   private func updateActivePresetRequested(_ state: inout State) -> Effect<Action> {
@@ -216,16 +251,29 @@ extension HostRoot {
     return .none
   }
 
-  private func updateAudioSession(active: Bool) {
-#if os(iOS)
-    let session = AVAudioSession.sharedInstance()
-    do {
-      try session.setCategory(.playback, mode: .default)
-      try session.setActive(active)
-    } catch {
-      fatalError("Could not set Audio Session active \(active). error: \(error).")
+  private func activateSession(_ state: inout State, request: PlaybackRequest) -> Effect<Action> {
+    state.pendingPlayback = request
+    state.audioSessionError = nil
+    return .run { [activateAudioSession] send in
+      do {
+        try await activateAudioSession.activate()
+        await send(.audioSessionActivated(request.id))
+      } catch is CancellationError {
+        return
+      } catch {
+        await send(.audioSessionFailed(request.id, error.localizedDescription))
+      }
+    }.cancellable(id: CancelId.sessionActivation, cancelInFlight: true)
+  }
+
+  private func audioSessionActivated(_ state: inout State, id: UUID) -> Effect<Action> {
+    guard let request = state.pendingPlayback, request.id == id else { return .none }
+    state.pendingPlayback = nil
+    startEngine(&state)
+    switch request {
+    case .note: return .send(.synthsList(.playNote))
+    case .loop: return .send(.synthsList(.startLoops))
     }
-#endif
   }
 }
 
@@ -254,15 +302,20 @@ public struct HostRootView: View {
           } label: {
             Text(store.songPlaying ? "Stop Notes" : "Play Notes")
           }
-          .disabled(store.synthsList.rows.isEmpty)
+          .disabled(store.synthsList.rows.isEmpty || (store.pendingPlayback != nil && !store.songPlaying))
           Button {
             store.send(.noteButtonTapped)
           } label: {
             Text("Instance Note")
           }
-          .disabled(activeAUv3.flatMap { store.synthsList.rows[id: $0] } == nil)
+          .disabled(store.pendingPlayback != nil || activeAUv3.flatMap { store.synthsList.rows[id: $0] } == nil)
         }
         .buttonStyle(.bordered)
+      }
+
+      if let error = store.audioSessionError {
+        Text("Could not activate audio: \(error)")
+          .foregroundStyle(.red)
       }
 
       Group {
@@ -308,5 +361,30 @@ extension HostRootView {
 }
 
 #endif // DEBUG
+
+struct HostSessionActivation: Sendable {
+  var activate: @Sendable () async throws -> Void
+}
+
+extension HostSessionActivation: DependencyKey {
+  static let liveValue = Self {
+    try await Task.detached(priority: .userInitiated) {
+#if os(iOS)
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.playback, mode: .default)
+      try session.setActive(true)
+#endif
+    }.value
+  }
+
+  static let testValue = Self(activate: {})
+}
+
+extension DependencyValues {
+  var hostSessionActivation: HostSessionActivation {
+    get { self[HostSessionActivation.self] }
+    set { self[HostSessionActivation.self] = newValue }
+  }
+}
 
 private let log = Logger(category: "HostRoot")

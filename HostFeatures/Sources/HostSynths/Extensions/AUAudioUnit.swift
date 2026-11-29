@@ -1,107 +1,77 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
 import AVFAudio
+import Dependencies
 import HostSupport
-import OSLog
 
-extension AUAudioUnit {
+/// Generates test notes using MIDI 1.0 messages on channel one.
+struct MIDIPlayback {
+  let send: @Sendable ([UInt8]) -> Void
+  let clock: any Clock<Duration>
 
-  public func playNote() {
-    guard let scheduleEvent = scheduleMIDIEventBlock else {
-      log.info("playNote END - no scheduleMIDIEventBlock")
-      return
-    }
-
-    let duration = useconds_t(0.2 * 1e6)
-    let bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: 3)
-
-    defer {
-      // All off
-      log.info("playNote END (defer)")
-
-      bytes[0] = 0xB0
-      bytes[1] = 72
-      bytes[2] = 0
-      scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-      bytes.deallocate()
-    }
-
-    bytes[0] = 0x90
-    bytes[1] = 72
-    bytes[2] = 127
-    scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-
-    usleep(duration)
-
-    bytes[2] = 0    // note off
-    scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-
-    log.info("playNote END")
+  func playNote() async {
+    guard !Task.isCancelled else { return }
+    send([0x90, 72, 127])
+    defer { send([0x80, 72, 0]) }
+    try? await clock.sleep(for: .milliseconds(200))
   }
 
-  public func playLoop() async {
-    log.info("playLoop BEGIN")
-    guard let scheduleEvent = scheduleMIDIEventBlock else {
-      log.info("playLoop END - no scheduleMIDIEventBlock")
-      return
-    }
-
-    // TODO: use sample time instead of this
-    let duration = useconds_t(1e5)
-
-    // The steps arrays define the musical intervals of a scale (w = whole step, h = half step).
-
-    // C Major: w, w, h, w, w, w, h
+  func playLoop() async {
     let steps = [2, 2, 1, 2, 2, 2, 1]
-
-    // C Minor: w, h, w, w, w, h, w
-    // let steps = [2, 1, 2, 2, 2, 1, 2]
-
-    // C Lydian: w, w, w, h, w, w, h
-    // let steps = [2, 2, 2, 1, 2, 2, 1]
-
-    let bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: 3)
-    defer {
-      log.info("playLoop END (defer)")
-
-      // Stop all notes
-      bytes[0] = 0xB0
-      bytes[1] = 0x7B
-      bytes[2] = 0
-      scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-      bytes.deallocate()
-    }
-
-    // All notes off
-    bytes[0] = 0xB0
-    bytes[1] = 0x7B
-    bytes[2] = 0
-    scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-
     var note = 0
     var step = 0
+
     while !Task.isCancelled {
-      bytes[0] = 0x90
-      bytes[1] = UInt8(60 + note)
-      bytes[2] = 127
-      scheduleEvent(AUEventSampleTimeImmediate, 0, 3, bytes)
-      usleep(duration * 4)
-      if Task.isCancelled { break }
-
-      bytes[0] = 0x80
-      bytes[1] = UInt8(60 + note)
-      scheduleEvent(AUEventSampleTimeImmediate, 0, 2, bytes)
-      usleep(duration)
-      if Task.isCancelled { break }
-
+      let pitch = UInt8(60 + note)
+      send([0x90, pitch, 127])
+      do {
+        try await clock.sleep(for: .milliseconds(400))
+      } catch {
+        send([0x80, pitch, 0])
+        return
+      }
+      send([0x80, pitch, 0])
+      do {
+        try await clock.sleep(for: .milliseconds(100))
+      } catch {
+        return
+      }
       note += steps[step]
-      step += 1
-      if step == steps.count { step = 0 }
+      step = (step + 1) % steps.count
       if note >= 24 { note = 0 }
     }
-
-    log.info("playLoop END - cancelled")
   }
 }
 
-private let log = Logger(category: "AUAudioUnit")
+// Audio units provide this scheduling block for use from the host's event threads.
+private struct MIDIScheduler: @unchecked Sendable {
+  let schedule: AUScheduleMIDIEventBlock
+
+  func send(_ bytes: [UInt8]) {
+    bytes.withUnsafeBufferPointer { buffer in
+      guard let baseAddress = buffer.baseAddress else { return }
+      schedule(AUEventSampleTimeImmediate, 0, buffer.count, baseAddress)
+    }
+  }
+}
+
+extension AUAudioUnit {
+  public func stopAllNotes() {
+    guard let schedule = scheduleMIDIEventBlock else { return }
+    MIDIScheduler(schedule: schedule).send([0xB0, 0x7B, 0])
+  }
+
+  private func midiPlayback(clock: any Clock<Duration>) -> MIDIPlayback? {
+    guard let schedule = scheduleMIDIEventBlock else { return nil }
+    let scheduler = MIDIScheduler(schedule: schedule)
+    return MIDIPlayback(send: { scheduler.send($0) }, clock: clock)
+  }
+
+  func playNote(clock: any Clock<Duration>) async {
+    await midiPlayback(clock: clock)?.playNote()
+  }
+
+  func playLoop(clock: any Clock<Duration>) async {
+    await midiPlayback(clock: clock)?.playLoop()
+  }
+}

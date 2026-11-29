@@ -178,8 +178,7 @@ extension SynthsList {
     @Shared(.activeAUv3) var activeAUv3
     guard let activeAUv3 else { return .none }
     guard let button = state.rows[id: activeAUv3] else { return .none }
-    button.instance.audioUnit.auAudioUnit.playNote()
-    return .none
+    return .send(.rows(.element(id: button.id, action: .playNote)))
   }
 
   private func startLoops(_ state: inout State) -> Effect<Action> {
