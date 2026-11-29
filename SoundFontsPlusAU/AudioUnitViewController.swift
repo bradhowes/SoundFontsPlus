@@ -16,8 +16,8 @@ import SF2LibAU
 public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
   private var audioUnit: SF2LibAU?
   private var hostingController: AUv3HostingController<AUv3RootView>?
-
-  deinit {}
+  private weak var hostedAudioUnit: SF2LibAU?
+  private var hostingConstraints: [NSLayoutConstraint] = []
 
   public override func viewDidLoad() {
     log.info("viewDidLoad BEGIN")
@@ -55,20 +55,32 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
 
     log.info("createAudioUnit END")
 
-    return try DispatchQueue.main.sync {
-      let audioUnit = try SF2LibAU(componentDescription: componentDescription, options: [])
-      DispatchQueue.main.async { [weak self] in
-        self?.installView(audioUnit: audioUnit)
-      }
-      return audioUnit
+    let audioUnit = try SF2LibAU(componentDescription: componentDescription, options: [])
+    DispatchQueue.main.async { [weak self] in
+      self?.setAudioUnit(audioUnit)
+    }
+    return audioUnit
+  }
+
+  private func setAudioUnit(_ audioUnit: SF2LibAU) {
+    guard self.audioUnit !== audioUnit else { return }
+    self.audioUnit?.fullStateChanged = {}
+    self.audioUnit = audioUnit
+    if isViewLoaded {
+      installView(audioUnit: audioUnit)
     }
   }
 
   private func installView(audioUnit: SF2LibAU) {
+    guard hostedAudioUnit !== audioUnit else { return }
     log.info("installView BEGIN")
     if let host = hostingController {
-      host.removeFromParent()
+#if os(iOS) || os(visionOS)
+      host.willMove(toParent: nil)
+#endif
+      NSLayoutConstraint.deactivate(hostingConstraints)
       host.view.removeFromSuperview()
+      host.removeFromParent()
     }
 
     // Entry point for AUv3 view
@@ -76,9 +88,9 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
     let content = AUv3RootView(store: store)
     let host = AUv3HostingController(rootView: content)
 
-    audioUnit.fullStateChanged = {
-      DispatchQueue.main.async {
-        store.send(.fullStateChanged)
+    audioUnit.fullStateChanged = { [weak store] in
+      DispatchQueue.main.async { [weak store] in
+        store?.send(.fullStateChanged)
       }
     }
 
@@ -86,15 +98,21 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
     host.view.frame = self.view.bounds
     self.view.addSubview(host.view)
 
-    self.audioUnit = audioUnit
     self.hostingController = host
+    self.hostedAudioUnit = audioUnit
 
     // Make sure the SwiftUI view fills the full area provided by the view controller
     host.view.translatesAutoresizingMaskIntoConstraints = false
-    host.view.topAnchor.constraint(equalTo: self.view.topAnchor).isActive = true
-    host.view.leadingAnchor.constraint(equalTo: self.view.leadingAnchor).isActive = true
-    host.view.trailingAnchor.constraint(equalTo: self.view.trailingAnchor).isActive = true
-    host.view.bottomAnchor.constraint(equalTo: self.view.bottomAnchor).isActive = true
+    hostingConstraints = [
+      host.view.topAnchor.constraint(equalTo: self.view.topAnchor),
+      host.view.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+      host.view.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+      host.view.bottomAnchor.constraint(equalTo: self.view.bottomAnchor)
+    ]
+    NSLayoutConstraint.activate(hostingConstraints)
+#if os(iOS) || os(visionOS)
+    host.didMove(toParent: self)
+#endif
 #if os(iOS)
     host.view.backgroundColor = .clear
     self.view.backgroundColor = .black

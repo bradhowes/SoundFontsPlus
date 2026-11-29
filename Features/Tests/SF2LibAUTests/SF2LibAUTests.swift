@@ -43,6 +43,23 @@ struct SF2LibAUTests {
   }
 
   @Test
+  func directInitializationOnMainAndBackgroundThreads() async throws {
+    let description = Bundle.main.audioComponentDescription
+    let mainUnit = try SF2LibAU(componentDescription: description)
+    #expect(mainUnit.parameterTree != nil)
+
+    let backgroundInitialized = try await Task.detached {
+      try Self.initializeOnBackgroundThread(description)
+    }.value
+    #expect(backgroundInitialized)
+  }
+
+  nonisolated private static func initializeOnBackgroundThread(_ description: AudioComponentDescription) throws -> Bool {
+    let unit = try SF2LibAU(componentDescription: description)
+    return !Thread.isMainThread && unit.parameterTree != nil
+  }
+
+  @Test
   func sendMIDI() async throws {
     try await initialized { au in
       let presetInfo: PresetLoadingInfo! = PresetLoadingInfo.for(id: 1)
