@@ -59,7 +59,13 @@ let package = Package(
             ]
            ),
     .testTarget(
-      name: "AudioUnitHostTests"
+      name: "AudioUnitHostTests",
+      dependencies: [
+        "HostRoot", "HostSynths", "HostPresets", "HostSettings", "HostSupport",
+        .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
+        .product(name: "Sharing", package: "swift-sharing"),
+        .product(name: "TypedFullState", package: "TypedFullState")
+      ]
     )
   ]
 )

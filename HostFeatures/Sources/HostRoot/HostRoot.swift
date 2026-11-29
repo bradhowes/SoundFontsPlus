@@ -14,13 +14,8 @@ import TypedFullState
 public struct HostRoot {
 
   @MainActor
-  public static func makeWithDependencies(subtype: String, manufacturer: String) -> StoreOf<HostRoot> {
-    @Shared(.componentSubtype) var componentSubtype
-    $componentSubtype.withLock { $0 = subtype }
-    @Shared(.componentManufacturer) var componentManufacturer
-    $componentManufacturer.withLock { $0 = manufacturer }
+  public static func makeWithDependencies() -> StoreOf<HostRoot> {
     Dependencies.prepareDependencies {
-      $0.componentDescription = .liveValue
       $0.presetsStore = .liveValue
     }
 
@@ -31,7 +26,7 @@ public struct HostRoot {
 
   @Reducer
   public enum Destination {
-    case settings(Settings)
+    case settings(HostSettings.Settings)
   }
 
   @ObservableState
@@ -43,15 +38,10 @@ public struct HostRoot {
     public var songPlaying: Bool
     public let engine = AVAudioEngine()
 
-    @ObservationStateIgnored
-    public var outstandingInstanceCount: Int
-
     public init(instances: SynthsList.State? = nil, presets: PresetsList.State? = nil) {
-      @Shared(.auv3InstanceCount) var auv3InstanceCount
       self.synthsList = instances ?? .init()
       self.presetsList = presets ?? .init()
       self.songPlaying = false
-      self.outstandingInstanceCount = auv3InstanceCount
     }
   }
 
@@ -82,6 +72,10 @@ public struct HostRoot {
       case .synthsList(.delegate(.settingsButtonTapped)): return settingsButtonTapped(&state)
       case .synthsList(.delegate(.added(instance: let instance))): return instanceCreated(&state, instance: instance)
       case .synthsList(.delegate(.removed(instance: let instance))): return instanceRemoved(&state, instance: instance)
+      case .synthsList(.delegate(.creationSettled)):
+        guard state.synthsList.pendingRequests.isEmpty, state.synthsList.shouldRestorePreset else { return .none }
+        state.synthsList.shouldRestorePreset = false
+        return restoreActivePreset(&state)
       case .synthsList: return .none
       case .noteButtonTapped: return playNote(&state)
       case .playButtonTapped: return playButtonTapped(&state)
@@ -102,16 +96,11 @@ extension HostRoot {
 
   private func instanceCreated(_ state: inout State, instance: SynthInstance) -> Effect<Action> {
     log.info("instanceCreated BEGIN")
-    stopPlaying(&state)
+    let stopEffect = stopPlaying(&state)
     state.engine.attach(instance.audioUnit)
     state.engine.connect(instance.audioUnit, to: state.engine.mainMixerNode, format: AudioSession.audioFormat)
-    state.outstandingInstanceCount -= 1
-
-    if state.outstandingInstanceCount == 0 {
-      return restoreActivePreset(&state)
-    }
     log.info("instanceCreated END")
-    return .none
+    return stopEffect
   }
 
   private func initialize(_ state: inout State) -> Effect<Action> {
@@ -123,10 +112,10 @@ extension HostRoot {
   }
 
   private func instanceRemoved(_ state: inout State, instance: SynthInstance) -> Effect<Action> {
-    stopPlaying(&state)
+    let stopEffect = stopPlaying(&state)
     state.engine.disconnectNodeOutput(instance.audioUnit)
     state.engine.detach(instance.audioUnit)
-    return .none
+    return stopEffect
   }
 
   private func playButtonTapped(_ state: inout State) -> Effect<Action> {
@@ -141,14 +130,14 @@ extension HostRoot {
 
   private func presetActivated(_ state: inout State, fullStates: TypedFullStateCollection) -> Effect<Action> {
     log.info("presetActivated BEGIN - fullStates count: \(fullStates.count)")
-    guard state.outstandingInstanceCount <= 0 else {
+    guard state.synthsList.pendingRequests.isEmpty else {
       log.info("presetActivated END - pending instances")
       return .none
     }
 
-    for index in 0..<min(fullStates.count, state.synthsList.rows.count) {
+    for (index, slot) in state.synthsList.slots.enumerated() where index < fullStates.count {
+      guard let slot, let row = state.synthsList.rows[id: slot] else { continue }
       log.info("presetActivate - updating instance \(index)")
-      let row = state.synthsList.rows[index]
       let audioUnit = row.instance.audioUnit.auAudioUnit
       let typedFullState = index < fullStates.count ? fullStates[index] : nil
       log.info("presetActivated - before setting fullState - \(String(describing: typedFullState))")
@@ -213,8 +202,9 @@ extension HostRoot {
   private func updateActivePresetRequested(_ state: inout State) -> Effect<Action> {
     log.info("updateActivePresetRequested BEGIN")
     do {
-      let fullStates: TypedFullStateCollection = try state.synthsList.rows.map {
-        try $0.instance.audioUnit.auAudioUnit.fullState?.asTypedAny()
+      let fullStates: TypedFullStateCollection = try state.synthsList.slots.map { slot in
+        guard let slot, let row = state.synthsList.rows[id: slot] else { return nil }
+        return try row.instance.audioUnit.auAudioUnit.fullState?.asTypedAny()
       }
       log.info("updateActivePresetRequested END - \(fullStates)")
       return .send(.presetsList(.updateActivePreset(fullStates: fullStates)))
@@ -270,7 +260,7 @@ public struct HostRootView: View {
           } label: {
             Text("Instance Note")
           }
-          .disabled(activeAUv3 == nil)
+          .disabled(activeAUv3.flatMap { store.synthsList.rows[id: $0] } == nil)
         }
         .buttonStyle(.bordered)
       }
@@ -280,7 +270,6 @@ public struct HostRootView: View {
            let index = store.synthsList.rows.index(id: activeAUv3) {
           let instance = store.synthsList.rows[index].instance
           AUv3View(instance: instance)
-            .id(instance.id)
         } else {
           Text("No AUv3 instance selected")
             .frame(maxHeight: .infinity)

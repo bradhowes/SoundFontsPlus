@@ -20,8 +20,8 @@ extension AudioComponentDescription: @retroactive TestDependencyKey {
     @Shared(.componentManufacturer) var componentManufacturer
     return .init(
       componentType: FourCharCode("aumu"),
-      componentSubType: FourCharCode("Sf2P"),
-      componentManufacturer: FourCharCode("BRay"),
+      componentSubType: FourCharCode(componentSubtype),
+      componentManufacturer: FourCharCode(componentManufacturer),
       componentFlags: 0,
       componentFlagsMask: 0
     )

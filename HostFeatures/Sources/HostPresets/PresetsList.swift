@@ -148,10 +148,8 @@ extension PresetsList {
     @Shared(.activePreset) var activePreset
     if let activePreset,
        state.rows.index(id: activePreset) != nil {
-      return .concatenate(
-        .send(.rows(.element(id: activePreset, action: .updated(fullStates)))),
-        savePresets(&state)
-      )
+      state.rows[id: activePreset]?.preset.fullStateCollection = fullStates
+      return savePresets(&state)
     }
     log.info("updateActivePreset END")
     return savePresets(&state)

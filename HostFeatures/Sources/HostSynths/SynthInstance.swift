@@ -43,14 +43,14 @@ public struct SynthInstance: Equatable, Identifiable {
     self.viewController = viewController
   }
 
-  public static func make(component: AudioComponentDescription) async throws -> SynthInstance {
+  public static func make(component: AudioComponentDescription, id: UUID? = nil) async throws -> SynthInstance {
     log.info("make: \(component.description)")
     let audioUnit = try await AVAudioUnit.instantiate(with: component, options: [.loadOutOfProcess])
     log.info("created audio unit")
 
     let viewController = try await makeUI(audioUnit: audioUnit)
     @Dependency(\.uuid) var uuid
-    return .init(id: uuid(), audioUnit: audioUnit, viewController: viewController)
+    return .init(id: id ?? uuid(), audioUnit: audioUnit, viewController: viewController)
   }
 
   @MainActor

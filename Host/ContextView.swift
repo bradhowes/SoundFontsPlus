@@ -19,7 +19,7 @@ struct ContentView: View {
   let store = prepareDependencies {
     $0.defaultAppStorage = .inMemory
     $0.defaultFileStorage = .inMemory
-    return HostRoot.makeWithDependencies(subtype: "samp", manufacturer: "appl")
+    return HostRoot.makeWithDependencies()
   }
   ContentView(store: store)
 }

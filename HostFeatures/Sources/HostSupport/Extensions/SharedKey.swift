@@ -5,8 +5,9 @@ import Foundation
 import Sharing
 
 extension SharedKey where Self == AppStorageKey<String>.Default {
-  public static var componentSubtype: Self { Self[.appStorage("componentSubtype"), default: "samp"] }
-  public static var componentManufacturer: Self { Self[.appStorage("componentManufacturer"), default: "appl"] }
+  public static var auv3Slots: Self { Self[.appStorage("auv3Slots"), default: ""] }
+  public static var componentSubtype: Self { Self[.appStorage("componentSubtype"), default: "Sf2P"] }
+  public static var componentManufacturer: Self { Self[.appStorage("componentManufacturer"), default: "BRay"] }
 }
 
 extension SharedKey where Self == AppStorageKey<UUID?>.Default {

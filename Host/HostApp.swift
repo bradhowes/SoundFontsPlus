@@ -19,13 +19,22 @@ struct HostApp: App {
     } else if isTesting {
       return nil
     } else {
-      return HostRoot.makeWithDependencies(subtype: "samp", manufacturer: "appl")
+      return HostRoot.makeWithDependencies()
     }
   }()
 
   init() {}
 
   var body: some Scene {
+#if os(macOS)
+    Window("Host", id: "host") {
+      if let store = Self.store {
+        ContentView(store: store)
+      } else {
+        EmptyView()
+      }
+    }
+#else
     WindowGroup {
       if let store = Self.store {
         ContentView(store: store)
@@ -33,5 +42,6 @@ struct HostApp: App {
         EmptyView()
       }
     }
+#endif
   }
 }

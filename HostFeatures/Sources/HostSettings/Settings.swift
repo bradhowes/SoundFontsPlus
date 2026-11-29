@@ -174,6 +174,7 @@ The color scheme can track the device's setting, or it can be fixed to a constan
             Button("Accept") {
               store.send(.acceptButtonTapped, animation: .default)
             }
+            .disabled(!isValidComponentCode(store.componentSubtype) || !isValidComponentCode(store.componentManufacturer))
           }
         }
       }
@@ -181,12 +182,16 @@ The color scheme can track the device's setting, or it can be fixed to a constan
     .useColorScheme() // TODO: find better approach for updating colorScheme when colorSchemeBehavior changes
   }
 
+  private func isValidComponentCode(_ value: String) -> Bool {
+    value.count == 4 && value.utf8.count == 4 && value.allSatisfy(\.isPrintableASCII)
+  }
+
   private func validateField(_ value: inout String) -> String {
     if value.isEmpty {
       return "Empty value"
     } else if value.count < 4 {
       return "Must be 4 characters"
-    } else if !store.componentSubtype.allSatisfy({ $0.isPrintableASCII }) {
+    } else if !value.allSatisfy({ $0.isPrintableASCII }) {
       return "Must contain ASCII characters"
     } else if value.count > 4 {
       value = String(value.prefix(4))
