@@ -10,11 +10,7 @@ repos:
   - id: check-added-large-files
 - repo: local
   hooks:
-  - id: use-local-midi-check
-    name: Check for useLocalMorkAndMIDI being used
-    entry: ./pre-commit-hooks/local_midi_check
-    language: unsupported
-  - id: use-local-sf2lib-check
-    name: Check for useLocalSF2Lib being used
-    entry: ./pre-commit-hooks/local_sf2lib_check
+  - id: validate_package_swift
+    name: Check for invalid flags being used
+    entry: ./pre-commit-hooks/validate_package_swift
     language: unsupported
