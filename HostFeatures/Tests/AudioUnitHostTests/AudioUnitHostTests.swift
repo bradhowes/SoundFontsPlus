@@ -421,6 +421,28 @@ struct AudioUnitHostTests {
     #expect(!store.state.engine.isRunning)
   }
 
+  @Test("Interruption stops loops and allows an explicit restart")
+  func interruptionStopsPlayback() async {
+    var state = HostRoot.State()
+    state.songPlaying = true
+    let store = TestStore(initialState: state) { HostRoot() }
+    await store.send(.audioInterruptionBegan(wasSuspended: false)) {
+      $0.audioInterrupted = true
+      $0.songPlaying = false
+    }
+    await store.receive(\.synthsList.stopLoops)
+    await store.send(.playButtonTapped)
+    await store.send(.audioInterruptionEnded) { $0.audioInterrupted = false }
+  }
+
+  @Test("A delayed suspension interruption does not prevent new playback")
+  func suspensionInterruption() async {
+    let store = TestStore(initialState: HostRoot.State()) { HostRoot() }
+    await store.send(.audioInterruptionBegan(wasSuspended: true))
+    await store.receive(\.synthsList.stopLoops)
+    #expect(!store.state.audioInterrupted)
+  }
+
   @Test("Host presents settings on request")
   func hostPresentsSettings() async {
     let store = TestStore(initialState: HostRoot.State()) { HostRoot() }

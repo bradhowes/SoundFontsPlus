@@ -18,7 +18,7 @@ struct AVAudioUnitReverbPresetTests {
 
   @Test
   func range() async throws {
-    #expect(AVAudioUnitReverbPreset.range == 0...12)
+    #expect(AVAudioUnitReverbPreset.range == 0...13)
   }
 
   @Test

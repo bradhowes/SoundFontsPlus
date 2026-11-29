@@ -145,6 +145,31 @@ struct SynthTests {
     }
   }
 
+  @Test
+  func interruptionRespectsResumeRecommendation() async throws {
+    try await initialized { store in
+      await store.send(.audioInterruptionBegan(wasSuspended: false)) {
+        $0.audioInterrupted = true
+        $0.audioSessionActivated = false
+      }
+      await store.send(.acquireAudioSession)
+      await store.send(.audioInterruptionEnded(shouldResume: false)) {
+        $0.audioInterrupted = false
+      }
+      #expect(!store.state.audioSessionActivated)
+
+      await store.send(.audioInterruptionBegan(wasSuspended: false)) {
+        $0.audioInterrupted = true
+      }
+      await store.send(.audioInterruptionEnded(shouldResume: true)) {
+        $0.audioInterrupted = false
+      }
+      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      let avAudioUnit = store.state.avAudioUnit
+      await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
+    }
+  }
+
   @Test(
     .dependencies {
       $0.avAudioUnitMIDIInstrumentGenerator = .liveValue
@@ -154,13 +179,19 @@ struct SynthTests {
     @Shared(.backgroundProcessing) var backgroundProcessing
     $backgroundProcessing.withLock { $0 = false }
     try await initialized { store in
-      await store.send(\.releaseAudioSession) { $0.audioSessionActivated = false }
-      await store.send(\.acquireAudioSession) //  { $0.audioSessionActivated = true }
+      await store.send(\.releaseAudioSession) {
+        $0.audioSessionActivated = false
+        $0.wantsAudioSession = false
+      }
+      await store.send(\.acquireAudioSession) { $0.wantsAudioSession = true }
       await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
       let avAudioUnit = store.state.avAudioUnit
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
-      await store.send(\.releaseAudioSession) { $0.audioSessionActivated = false }
-      await store.send(\.acquireAudioSession)
+      await store.send(\.releaseAudioSession) {
+        $0.audioSessionActivated = false
+        $0.wantsAudioSession = false
+      }
+      await store.send(\.acquireAudioSession) { $0.wantsAudioSession = true }
       await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
     }

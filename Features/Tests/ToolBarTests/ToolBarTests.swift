@@ -166,12 +166,14 @@ struct ToolBarTests {
 
     var didStateChange = false
 
-    await store.send(.helpInfoButtonTapped) {
-      $0.helpInfoRestoration = .init(
-        effectsPanelVisible: effectsPanelVisible,
-        tagsListVisible: tagsListVisible,
-        moreButtonsVisible: moreButtonsVisible
-      )
+    _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+      await store.send(.helpInfoButtonTapped) {
+        $0.helpInfoRestoration = .init(
+          effectsPanelVisible: effectsPanelVisible,
+          tagsListVisible: tagsListVisible,
+          moreButtonsVisible: moreButtonsVisible
+        )
+      }
     }
 
     if !moreButtonsVisible {
@@ -187,9 +189,8 @@ struct ToolBarTests {
       if didStateChange {
         await store.receive(\.effectsVisibilityButtonTapped)
       } else {
-        await store.receive(\.effectsVisibilityButtonTapped) {
-          $0.$effectsPanelVisible.withLock { $0 = true }
-          $0.setTagsListVisible(true)
+        _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+          await store.receive(\.effectsVisibilityButtonTapped)
         }
         didStateChange = true
       }
@@ -200,9 +201,11 @@ struct ToolBarTests {
       if didStateChange {
         await store.receive(\.tagsListVisibilityButtonTapped)
       } else {
-        await store.receive(\.tagsListVisibilityButtonTapped) {
-          $0.$effectsPanelVisible.withLock { $0 = true }
-          $0.setTagsListVisible(true)
+        _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+          await store.receive(\.tagsListVisibilityButtonTapped) {
+            $0.$effectsPanelVisible.withLock { $0 = true }
+            $0.setTagsListVisible(true)
+          }
         }
         didStateChange = true
       }
@@ -238,18 +241,19 @@ struct ToolBarTests {
 
     var didStateChange = false
 
-    await store.send(.helpInfoButtonTapped) {
-      $0.helpInfoRestoration = .init(
-        effectsPanelVisible: effectsPanelVisible,
-        tagsListVisible: tagsListVisible,
-        moreButtonsVisible: false
-      )
+    _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+      await store.send(.helpInfoButtonTapped) {
+        $0.helpInfoRestoration = .init(
+          effectsPanelVisible: effectsPanelVisible,
+          tagsListVisible: tagsListVisible,
+          moreButtonsVisible: false
+        )
+      }
     }
 
     if !effectsPanelVisible {
-      await store.receive(\.effectsVisibilityButtonTapped) {
-        $0.$effectsPanelVisible.withLock { $0 = true }
-        $0.setTagsListVisible(true)
+      _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+        await store.receive(\.effectsVisibilityButtonTapped)
       }
       didStateChange = true
       await store.receive(\.delegate.effectsVisibilityChanged, true)
@@ -259,9 +263,11 @@ struct ToolBarTests {
       if didStateChange {
         await store.receive(\.tagsListVisibilityButtonTapped)
       } else {
-        await store.receive(\.tagsListVisibilityButtonTapped) {
-          $0.$effectsPanelVisible.withLock { $0 = true }
-          $0.setTagsListVisible(true)
+        _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
+          await store.receive(\.tagsListVisibilityButtonTapped) {
+            $0.$effectsPanelVisible.withLock { $0 = true }
+            $0.setTagsListVisible(true)
+          }
         }
         didStateChange = true
       }

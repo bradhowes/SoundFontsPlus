@@ -44,6 +44,8 @@ public struct Synth {
 
     @ObservationStateIgnored
     public var audioSessionActivated: Bool
+    public var audioInterrupted = false
+    public var wantsAudioSession = true
     @ObservationStateIgnored
     public var avAudioUnit: AVAudioUnitMIDIInstrument?
     @ObservationStateIgnored
@@ -66,6 +68,8 @@ public struct Synth {
     case activePresetIdChanged(Preset.ID?)
     // Sent by monitorRouteChanged due to AVAudioSession.routeChangeNotification
     case audioSessionRouteChanged
+    case audioInterruptionBegan(wasSuspended: Bool)
+    case audioInterruptionEnded(shouldResume: Bool)
     case deinitialize
     case delegate(Delegate)
     case initialize
@@ -107,6 +111,8 @@ public struct Synth {
       case .acquireAudioSession: acquireAudioSession(&state)
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .audioSessionRouteChanged: audioSessionRouteChanged(&state)
+      case .audioInterruptionBegan(let wasSuspended): interruptionBegan(&state, wasSuspended: wasSuspended)
+      case .audioInterruptionEnded(let shouldResume): interruptionEnded(&state, shouldResume: shouldResume)
       case .deinitialize: deinitialize(&state)
       case .delegate: .none
       case .initialize: synthAudioUnitCreate(&state)
@@ -124,6 +130,7 @@ public struct Synth {
 
   private enum CancelId: String, CaseIterable {
     case synthCreateAudioUnit
+    case synthMonitorInterruption
     case synthMonitorLastLoadFinished
     case synthMonitorMediaServices
     case synthMonitorRouteChanged
@@ -136,6 +143,8 @@ public struct Synth {
 extension Synth {
 
   private func acquireAudioSession(_ state: inout State) -> Effect<Action> {
+    state.wantsAudioSession = true
+    guard !state.audioInterrupted else { return .none }
     guard state.avAudioUnit != nil else {
       log.info("acquireAudioSession END - no synth yet")
       return .none
@@ -207,6 +216,7 @@ extension Synth {
 
 #if os(iOS)
     actions.append(contentsOf: [
+      monitorInterruption(),
       monitorMediaServices(&state),
       monitorRouteChanged(&state)
     ])
@@ -307,6 +317,31 @@ extension Synth {
 
 #if os(iOS)
 
+  private func monitorInterruption() -> Effect<Action> {
+    .run { send in
+      for await notification in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
+        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { continue }
+        switch type {
+        case .began:
+          let suspended: Bool
+          if #available(iOS 16.0, *) {
+            suspended = false
+          } else {
+            let reason = notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            suspended = reason == AVAudioSession.InterruptionReason.appWasSuspended.rawValue
+          }
+          await send(.audioInterruptionBegan(wasSuspended: suspended))
+        case .ended:
+          let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+          let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+          await send(.audioInterruptionEnded(shouldResume: options.contains(.shouldResume)))
+        @unknown default: break
+        }
+      }
+    }.cancellable(id: CancelId.synthMonitorInterruption, cancelInFlight: true)
+  }
+
   private func monitorMediaServices(_ state: inout State) -> Effect<Action> {
     log.info("monitorMediaServices BEGIN")
     return .run { send in
@@ -329,10 +364,25 @@ extension Synth {
 
 #endif // os(iOS)
 
+  private func interruptionBegan(_ state: inout State, wasSuspended: Bool) -> Effect<Action> {
+    state.audioInterrupted = !wasSuspended
+    state.audioSessionActivated = false
+    destroyAudioGraph(&state)
+    return .cancel(id: CancelId.synthStartAudioSession)
+  }
+
+  private func interruptionEnded(_ state: inout State, shouldResume: Bool) -> Effect<Action> {
+    guard state.audioInterrupted else { return .none }
+    state.audioInterrupted = false
+    guard shouldResume, state.wantsAudioSession else { return .none }
+    return startAudioSession(&state)
+  }
+
   private func releaseAudioSession(_ state: inout State) -> Effect<Action> {
     log.info("releaseAudioSession - BEGIN")
     // App is moving to background state -- only release audio session if background processing is not enabled.
     if !backgroundProcessing {
+      state.wantsAudioSession = false
       state.audioSessionActivated = false
       let session = audioSession
       return .run { _ in
@@ -346,6 +396,7 @@ extension Synth {
   private func restartAudioSession(_ state: inout State) -> Effect<Action> {
     log.info("restartAudioSession - BEGIN")
     state.audioSessionActivated = false
+    guard !state.audioInterrupted, state.wantsAudioSession else { return .none }
     log.info("restartAudioSession - END")
     return startAudioSession(&state)
   }
@@ -421,6 +472,7 @@ extension Synth {
 
   private func startAudioSessionFinished(_ state: inout State, result: Bool) -> Effect<Action> {
     log.info("startAudioSessionFinished BEGIN - \(result)")
+    guard !state.audioInterrupted, state.wantsAudioSession else { return .none }
     state.audioSessionActivated = result
     if result {
       startEngine(&state)

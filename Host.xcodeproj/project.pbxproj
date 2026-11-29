@@ -18,9 +18,22 @@
 		BDBDE2DC2EDDB88F006FE29A /* Host.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Host.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		BD19EB8B30BC86130078E936 /* Exceptions for "Host" folder in "Host" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = BDBDE2DB2EDDB88F006FE29A /* Host */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		BDBDE2DE2EDDB88F006FE29A /* Host */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BD19EB8B30BC86130078E936 /* Exceptions for "Host" folder in "Host" target */,
+			);
 			path = Host;
 			sourceTree = "<group>";
 		};
@@ -104,7 +117,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2610;
-				LastUpgradeCheck = 2620;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					BDBDE2DB2EDDB88F006FE29A = {
 						CreatedOnToolsVersion = 26.1.1;

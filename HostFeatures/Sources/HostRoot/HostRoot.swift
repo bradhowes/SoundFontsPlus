@@ -38,6 +38,7 @@ public struct HostRoot {
     public var songPlaying: Bool
     public var pendingPlayback: PlaybackRequest?
     public var audioSessionError: String?
+    public var audioInterrupted = false
     public let engine = AVAudioEngine()
 
     public init(instances: SynthsList.State? = nil, presets: PresetsList.State? = nil) {
@@ -66,6 +67,8 @@ public struct HostRoot {
     case noteButtonTapped
     case audioSessionActivated(UUID)
     case audioSessionFailed(UUID, String)
+    case audioInterruptionBegan(wasSuspended: Bool)
+    case audioInterruptionEnded
     case playButtonTapped
     case presetsList(PresetsList.Action)
   }
@@ -103,6 +106,12 @@ public struct HostRoot {
         if case .loop = request { state.songPlaying = false }
         state.audioSessionError = message
         return .none
+      case .audioInterruptionBegan(let wasSuspended):
+        state.audioInterrupted = !wasSuspended
+        return stopPlaying(&state)
+      case .audioInterruptionEnded:
+        state.audioInterrupted = false
+        return .none
       case .playButtonTapped: return playButtonTapped(&state)
       case .presetsList(.delegate(.presetActivated(let fullStates))): return presetActivated(&state, fullStates: fullStates)
       case .presetsList(.delegate(.updateActivePresetRequested)): return updateActivePresetRequested(&state)
@@ -114,6 +123,7 @@ public struct HostRoot {
 
   private enum CancelId {
     case sessionActivation
+    case interruptionMonitor
   }
 }
 
@@ -132,8 +142,36 @@ extension HostRoot {
     state.engine.connect(state.engine.mainMixerNode, to: state.engine.outputNode, format: AudioSession.audioFormat)
     return .merge(
       .send(.synthsList(.initialize)),
-      .send(.presetsList(.initialize))
+      .send(.presetsList(.initialize)),
+      monitorInterruptions()
     )
+  }
+
+  private func monitorInterruptions() -> Effect<Action> {
+#if os(iOS)
+    return .run { send in
+      for await notification in NotificationCenter.default.notifications(named: AVAudioSession.interruptionNotification) {
+        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { continue }
+        switch type {
+        case .began:
+          let suspended: Bool
+          if #available(iOS 16.0, *) {
+            suspended = false
+          } else {
+            let reason = notification.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+            suspended = reason == AVAudioSession.InterruptionReason.appWasSuspended.rawValue
+          }
+          await send(.audioInterruptionBegan(wasSuspended: suspended))
+        case .ended:
+          await send(.audioInterruptionEnded)
+        @unknown default: break
+        }
+      }
+    }.cancellable(id: CancelId.interruptionMonitor, cancelInFlight: true)
+#else
+    return .none
+#endif
   }
 
   private func instanceRemoved(_ state: inout State, instance: SynthInstance) -> Effect<Action> {
@@ -149,7 +187,7 @@ extension HostRoot {
   }
 
   private func playNote(_ state: inout State) -> Effect<Action> {
-    guard state.pendingPlayback == nil else { return .none }
+    guard !state.audioInterrupted, state.pendingPlayback == nil else { return .none }
     return activateSession(&state, request: .note(uuid()))
   }
 
@@ -214,7 +252,7 @@ extension HostRoot {
   }
 
   private func startPlaying(_ state: inout State) -> Effect<Action> {
-    guard state.pendingPlayback == nil else { return .none }
+    guard !state.audioInterrupted, state.pendingPlayback == nil else { return .none }
     state.songPlaying = true
     return activateSession(&state, request: .loop(uuid()))
   }
