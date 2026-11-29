@@ -4,9 +4,9 @@
 import Foundation
 import PackageDescription
 
+let useLocalHelpInfoSpotlightOverlay = false
 let useLocalMorkAndMIDI = false
 let useLocalSF2Lib = false
-let useLocalHelpInfoSpotlightOverlay = false
 
 extension Package.Dependency {
 
