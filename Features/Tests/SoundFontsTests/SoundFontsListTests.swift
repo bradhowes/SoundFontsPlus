@@ -122,14 +122,14 @@ struct SoundFontsListTests {
         $0.selectedPresetSource = .selected(2)
       }
 
-      await store.receive(\.delegate.presetSourceChanged, .selected(2))
+      await store.receive(\.delegate, .presetSourceChanged(.selected(2), deleted: nil))
 
       row = store.state.rows[0]
       await store.send(.rows(.element(id: row.id, action: .delegate(.select(row.soundFontInfo, available: false))))) {
         $0.selectedPresetSource = .selected(1)
       }
 
-      await store.receive(\.delegate.presetSourceChanged, nil)
+      await store.receive(\.delegate, .presetSourceChanged(nil, deleted: nil))
     }
   }
 
@@ -419,7 +419,7 @@ struct SoundFontsListTests {
         $0.selectedPresetSource = .selected(4)
       }
 
-      await store.receive(\.delegate.presetSourceChanged, .selected(4))
+      await store.receive(\.delegate, .presetSourceChanged(.selected(4), deleted: nil))
 
       await store.send(\.cancelSearchButtonTapped) {
         $0.rows = [land]
