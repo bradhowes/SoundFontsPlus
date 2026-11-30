@@ -242,6 +242,7 @@ public struct AppRoot {
       case .soundFontsList(.delegate(.edit(let soundFont))): showSoundFontEditor(&state, soundFont: soundFont)
       case .synth(.delegate(.changedPresetInfo(let presetId))): synthChangedPresetInfo(&state, presetId: presetId)
       case .synth(.delegate(.missingPresetInfo(let presetId))): synthMissingPresetInfo(&state, presetId: presetId)
+      case .synth(.delegate(.noActivePreset)): synthNoActivePreset(&state)
       case .synth(.delegate(.running(let avAudioUnit))):
           .merge(audioUnitCreated(&state, avAudioUnit: avAudioUnit), audioChainActive(&state))
       case .tagsList(.delegate(.activeTagIdChanged(let tagId))): activeTagIdChanged(&state, tagId: tagId)
@@ -284,17 +285,7 @@ extension AppRoot {
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?, forced: Bool = false) -> Effect<Action> {
     guard state.readyForUse else { return .none }
     guard presetId != appActiveState.getActivePresetId() || forced else { return .none }
-
-    appActiveState.setActivePresetId(presetId)
-    return .merge(
-      .send(.appReview(.ask)),
-      .send(.delayEffect(.activePresetIdChanged(presetId))),
-      .send(.keyboard(.activePresetIdChanged(presetId))),
-      .send(.reverbEffect(.activePresetIdChanged(presetId))),
-      .send(.soundFontsList(.selectedIsNowActivated)),
-      .send(.synth(.activePresetIdChanged(presetId))),
-      .send(.toolBar(.activePresetIdChanged(presetId))),
-      .send(.volumeMonitor(.activePresetIdChanged(presetId))))
+    return .send(.synth(.activePresetIdChanged(presetId)))
   }
 
   private func activeTagIdChanged(_ state: inout State, tagId: Tag.ID) -> Effect<Action> {
@@ -579,14 +570,39 @@ extension AppRoot {
   }
 
   private func synthChangedPresetInfo(_ state: inout State, presetId: Preset.ID) -> Effect<Action> {
-    return .send(.volumeMonitor(.activePresetIdChanged(presetId)))
+    appActiveState.setActivePresetId(nil)
+    return .merge(
+      .send(.delayEffect(.activePresetIdChanged(presetId))),
+      .send(.keyboard(.activePresetIdChanged(presetId))),
+      .send(.reverbEffect(.activePresetIdChanged(presetId))),
+      .send(.soundFontsList(.selectedIsNowActivated)),
+      .send(.toolBar(.activePresetIdChanged(presetId))),
+      .send(.volumeMonitor(.activePresetIdChanged(presetId)))
+    )
   }
 
   private func synthMissingPresetInfo(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
     withAnimation(.smooth) {
       state.destination = .alert(.failedToLoadPreset())
     }
-    return .send(.volumeMonitor(.activePresetIdChanged(nil)))
+    return .merge(
+      .send(.delayEffect(.activePresetIdChanged(nil))),
+      .send(.keyboard(.activePresetIdChanged(nil))),
+      .send(.reverbEffect(.activePresetIdChanged(nil))),
+      .send(.toolBar(.activePresetIdChanged(nil))),
+      .send(.volumeMonitor(.activePresetIdChanged(nil)))
+    )
+  }
+
+  private func synthNoActivePreset(_ state: inout State) -> Effect<Action> {
+    appActiveState.setActivePresetId(nil)
+    return .merge(
+      .send(.delayEffect(.activePresetIdChanged(nil))),
+      .send(.keyboard(.activePresetIdChanged(nil))),
+      .send(.reverbEffect(.activePresetIdChanged(nil))),
+      .send(.toolBar(.activePresetIdChanged(nil))),
+      .send(.volumeMonitor(.activePresetIdChanged(nil)))
+    )
   }
 
   private func volumeMonitorReasonChanged(_ state: inout State, reason: VolumeMonitor.Reason?) -> Effect<Action> {

@@ -37,12 +37,12 @@ public typealias ViewController = NSViewController
 
  - synthCreateAudioUnit -- creates a new SF2LibAU audio component off the main thread (only invoked once)
  - synthMonitorEngineConfigurationChange - monitor for AVAudioEngine notifications about configuration changes (long-running)
- - synthMonitorInterruption -- monitor for AudioSesion interruption notifications (long-running)
+ - synthMonitorInterruption -- monitor for AudioSession interruption notifications (long-running)
  - synthMonitorLastLoadFinished -- monitor SF2LibAU for signs that a sound font loading / preset change is done (long-running)
  - synthMonitorMediaServices -- monitor AudioSession for mediaServicesWereReset notifications (long-running)
  - synthMonitorRouteChanged -- monitor AudioSession route changed notifications (long-running)
  - synthPlayNote -- sends MIDI note on and MIDI note off after a preset change
- - synthStartAudioSession -- start a new audio session including a audio graph that includes the synth and effecs
+ - synthStartAudioSession -- start a new audio session including an audio graph that includes the synth and effects
  - synthStopAudioSession -- stop any existing audio session due to change in application state
 
  NOTE: there is too much AVAudioSession management here -- should be in its own reducer. May also be true for preset changes.
@@ -52,8 +52,6 @@ public struct Synth {
 
   @ObservableState
   public struct State: Equatable {
-    public var loadedSoundFontId: SoundFont.ID?
-    public var loadedPresetIndex: Int?
     public var activePresetId: Preset.ID?
 
     /// We do not want the Synth emitting a sound when the app first starts up.
@@ -90,12 +88,8 @@ public struct Synth {
     public var viewController: ViewController?
 
     public init(
-      loadedSoundFontId: SoundFont.ID? = nil,
-      loadedPresetIndex: Int? = nil,
       sessionPhase: SessionPhase = .inactive
     ) {
-      self.loadedSoundFontId = loadedSoundFontId
-      self.loadedPresetIndex = loadedPresetIndex
       self.sessionPhase = sessionPhase
     }
   }
@@ -126,7 +120,8 @@ public struct Synth {
     @CasePathable
     public enum Delegate: Equatable {
       case changedPresetInfo(Preset.ID)
-      case missingPresetInfo(Preset.ID?)
+      case missingPresetInfo(Preset.ID)
+      case noActivePreset
       case running(AVAudioUnitMIDIInstrument)
     }
   }
@@ -201,8 +196,6 @@ extension Synth {
     log.info("activePresetIdChanged BEGIN - presetId: \(presetId ?? -1)")
 
     state.activePresetId = presetId
-    state.loadedPresetIndex = nil
-    state.loadedSoundFontId = nil
 
     guard let avAudioUnit = state.avAudioUnit else {
       log.info("activePresetIdChanged END - nil audioUnit")
@@ -211,11 +204,11 @@ extension Synth {
 
     guard let presetId = presetId else {
       log.info("activePresetIdChanged END - nil presetId")
-      return .send(.delegate(.missingPresetInfo(presetId)))
+      return .send(.delegate(.noActivePreset))
     }
 
     guard let presetInfo = PresetLoadingInfo.for(id: presetId) else {
-      log.info("loadActivePreset END - no presetInfo")
+      log.info("activePresetIdChanged END - no presetInfo")
       return .send(.delegate(.missingPresetInfo(presetId)))
     }
 
@@ -228,16 +221,12 @@ extension Synth {
     )
 
     guard let fullState = try? FullState(activeState: activeState) else {
-      log.info("loadActivePreset END - failed to generate FullState from activeState")
+      log.info("activePresetIdChanged END - failed to generate FullState from activeState")
       return .send(.delegate(.missingPresetInfo(presetId)))
     }
 
-    if state.loadedPresetIndex != presetInfo.presetIndex || state.loadedSoundFontId != presetInfo.soundFontId {
-      log.info("soundFontId: \(presetInfo.soundFontId, privacy: .public) presetIndex: \(presetInfo.presetIndex, privacy: .public)")
-      avAudioUnit.auAudioUnit.fullState = fullState.state
-      state.loadedPresetIndex = presetInfo.presetIndex
-      state.loadedSoundFontId = presetInfo.soundFontId
-    }
+    log.info("soundFontId: \(presetInfo.soundFontId, privacy: .public) presetIndex: \(presetInfo.presetIndex, privacy: .public)")
+    avAudioUnit.auAudioUnit.fullState = fullState.state
 
     log.info("activePresetIdChanged END")
     return .send(.delegate(.changedPresetInfo(presetId)))

@@ -286,7 +286,7 @@ All customizations have been removed.
     } message: {
       TextState(
 """
-The synth was unable to load the requested preset. Check that the font file is available for the synth to access.
+Unable to locate info for the selected preset. Cannot continue to load and activate the preset.
 """
       )
     }

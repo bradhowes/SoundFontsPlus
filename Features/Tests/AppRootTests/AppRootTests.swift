@@ -108,18 +108,12 @@ struct AppRootTests {
     await store.receive(\.soundFontsList.selectedIsNowActivated)
     await store.receive(\.synth.activePresetIdChanged, 1) {
       $0.synth.activePresetId = 1
-      $0.synth.loadedPresetIndex = 0
-      $0.synth.loadedSoundFontId = 1
     }
     let preset = Preset.with(id: 1)
     await store.receive(\.toolBar.activePresetIdChanged, 1) {
       $0.toolBar.temporaryStatus = nil
       $0.toolBar.displayName = preset?.displayName ?? ""
       $0.toolBar.isFavorite = preset?.isFavorite ?? false
-    }
-    await store.receive(\.volumeMonitor.activePresetIdChanged, 1) {
-      $0.volumeMonitor.activePresetId = 1
-      $0.volumeMonitor.reason = nil
     }
     await store.receive(\.toolBar.midiTrafficIndicator.initialize)
     await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) {
@@ -135,7 +129,6 @@ struct AppRootTests {
     await store.receive(\.reverbEffect.wetDryMix.setValueSilently, 50.0)
     await store.receive(\.soundFontsList.delegate.presetSourceChanged, .active(1))
     await store.receive(\.synth.delegate.changedPresetInfo, 1)
-    await store.receive(\.volumeMonitor.delegate.reasonChanged, nil) { $0.toastState = nil }
     await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
     await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
     await store.receive(\.delayEffect.feedback.track.valueChanged, 25.0)
@@ -143,7 +136,11 @@ struct AppRootTests {
     await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.presetsList.presetSourceChanged, .active(1)) { $0.presetsList.scrollToTarget = .preset(1) }
-    await store.receive(\.volumeMonitor.activePresetIdChanged, 1)
+    await store.receive(\.volumeMonitor.activePresetIdChanged, 1) {
+      $0.volumeMonitor.reason = nil
+      $0.volumeMonitor.activePresetId = 1
+    }
+    await store.receive(\.volumeMonitor.delegate.reasonChanged, nil) { $0.toastState = nil }
     await store.receive(\.keyboard.outputVolumeStateChanged, .unmuted) { $0.keyboard.muted = false }
     await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoadingPreset = false }
 
@@ -205,8 +202,6 @@ struct AppRootTests {
       await store.receive(\.soundFontsList.selectedIsNowActivated)
       await store.receive(\.synth.activePresetIdChanged, 2) {
         $0.synth.activePresetId = 2
-        $0.synth.loadedPresetIndex = 1
-        $0.synth.loadedSoundFontId = 1
       }
       let preset = Preset.with(id: 2)
       await store.receive(\.toolBar.activePresetIdChanged, 2) {
@@ -214,14 +209,10 @@ struct AppRootTests {
         $0.toolBar.displayName = preset?.displayName ?? ""
         $0.toolBar.isFavorite = preset?.isFavorite ?? false
       }
-      await store.receive(\.volumeMonitor.activePresetIdChanged, 2) {
-        $0.volumeMonitor.activePresetId = 2
-        $0.volumeMonitor.reason = nil
-      }
       await store.receive(\.soundFontsList.delegate.presetSourceChanged, .active(1))
       await store.receive(\.synth.delegate.changedPresetInfo, 2)
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
-      await store.receive(\.volumeMonitor.activePresetIdChanged, 2)
+      await store.receive(\.volumeMonitor.activePresetIdChanged, 2) { $0.volumeMonitor.activePresetId = 2 }
       await store.receive(\.synth.lastPresetLoadFinished)
     }
   }
@@ -610,22 +601,28 @@ struct AppRootTests {
   @Test
   func missingSoundFontInfo() async throws {
     try await initialized { store in
-      await store.send(\.synth.delegate.missingPresetInfo, nil) {
-        $0.destination = .alert(.failedToLoadPreset())
-      }
+      await store.send(\.synth.delegate.missingPresetInfo, 2) { $0.destination = .alert(.failedToLoadPreset()) }
       await store.receive(\.volumeMonitor.activePresetIdChanged, nil) {
         $0.volumeMonitor.reason = .noActivePreset
         $0.volumeMonitor.activePresetId = nil
       }
-      await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) {
-        $0.toastState = .noActivePreset
-      }
-      await store.receive(\.keyboard.outputVolumeStateChanged, .muted) {
-        $0.keyboard.muted = true
-      }
+      await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) { $0.toastState = .noActivePreset }
+      await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
     }
   }
 
+  @Test
+  func noActivePreset() async throws {
+    try await initialized { store in
+      await store.send(\.synth.delegate.noActivePreset)
+      await store.receive(\.volumeMonitor.activePresetIdChanged, nil) {
+        $0.volumeMonitor.reason = .noActivePreset
+        $0.volumeMonitor.activePresetId = nil
+      }
+      await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) { $0.toastState = .noActivePreset }
+      await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
+    }
+  }
   // MARK: - snapshots
 
   @Test(.snapshots(record: .failed))

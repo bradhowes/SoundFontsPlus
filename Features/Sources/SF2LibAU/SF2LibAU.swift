@@ -257,11 +257,6 @@ extension SF2LibAU {
     }
 
     let newActiveState = FullState(state: state).activeState
-    guard newActiveState != self.auv3ActiveState else {
-      log.info("applyFullState END - unchanged auv3ActiveState")
-      return
-    }
-
     self.auv3ActiveState = newActiveState
     guard let newActiveState else {
       log.info("applyFullState END - nil/invalid activeState fron newValue")

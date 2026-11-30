@@ -75,8 +75,6 @@ struct SynthTests {
     try await initialized { store in
 
       await store.send(\.activePresetIdChanged, 2) {
-        $0.loadedSoundFontId = 1
-        $0.loadedPresetIndex = 1
         $0.activePresetId = 2
       }
 
@@ -97,8 +95,6 @@ struct SynthTests {
       $playSoundOnPresetChange.withLock { $0 = true }
 
       await store.send(\.activePresetIdChanged, 2) {
-        $0.loadedSoundFontId = 1
-        $0.loadedPresetIndex = 1
         $0.activePresetId = 2
       }
 
@@ -108,8 +104,6 @@ struct SynthTests {
       }
 
       await store.send(\.activePresetIdChanged, 1) {
-        $0.loadedSoundFontId = 1
-        $0.loadedPresetIndex = 0
         $0.activePresetId = 1
       }
 

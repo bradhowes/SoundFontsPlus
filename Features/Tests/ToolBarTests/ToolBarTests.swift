@@ -362,8 +362,6 @@ struct ToolBarTests {
     await synth.receive(\.delegate.running, avAudioUnitMIDIInstrumentGenerator.generate()!)
 
     await synth.send(\.activePresetIdChanged, 2) {
-      $0.loadedSoundFontId = 1
-      $0.loadedPresetIndex = 1
       $0.activePresetId = 2
     }
 
