@@ -70,20 +70,27 @@ private func startGraph(_ engine: AVAudioEngine?, synth: AVAudioUnitMIDIInstrume
   @Dependency(\.delayDevice) var delayDevice
   @Dependency(\.reverbDevice) var reverbDevice
 
+  // Terminate the effects chain at the main mixer so that it can perform any sample rate / channel conversion between our
+  // fixed rendering format and whatever the current output hardware uses (e.g. Bluetooth devices often run at 44.1 kHz or
+  // lower). Explicitly (re)connect the mixer to the output using the current hardware format, since that may have changed
+  // since the last time the graph was built.
+  let mixer = engine.mainMixerNode
+  engine.connect(mixer, to: engine.outputNode, format: engine.outputNode.outputFormat(forBus: 0))
+
   let reverb = reverbDevice.effect
   if let reverb {
     engine.attach(reverb)
-    engine.connect(reverb, to: engine.outputNode, format: AudioSession.audioFormat)
+    engine.connect(reverb, to: mixer, format: AudioSession.audioFormat)
   }
 
   let delay = delayDevice.effect
   if let delay {
     engine.attach(delay)
-    engine.connect(delay, to: reverb ?? engine.outputNode, format: AudioSession.audioFormat)
+    engine.connect(delay, to: reverb ?? mixer, format: AudioSession.audioFormat)
   }
 
   engine.attach(synth)
-  engine.connect(synth, to: delay ?? reverb ?? engine.outputNode, format: AudioSession.audioFormat)
+  engine.connect(synth, to: delay ?? reverb ?? mixer, format: AudioSession.audioFormat)
 
   let started: Bool
   do {

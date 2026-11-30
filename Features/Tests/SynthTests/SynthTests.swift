@@ -135,6 +135,39 @@ struct SynthTests {
       $0.avAudioUnitMIDIInstrumentGenerator = .liveValue
     }
   )
+  func audioSessionRouteChangedIgnoresCategoryChange() async throws {
+    try await initialized { store in
+      NotificationCenter.default.post(
+        name: AVAudioSession.routeChangeNotification,
+        object: nil,
+        userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.categoryChange.rawValue]
+      )
+      // Give the monitor a chance to (not) react
+      try await Task.sleep(for: .milliseconds(250))
+      #expect(store.state.audioSessionActivated)
+    }
+  }
+
+  @Test(
+    .dependencies {
+      $0.avAudioUnitMIDIInstrumentGenerator = .liveValue
+    }
+  )
+  func audioEngineConfigurationChanged() async throws {
+    try await initialized { store in
+      let engine = try #require(store.dependencies.audioGraph.engine)
+      NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+      await store.receive(\.audioEngineConfigurationChanged, timeout: .seconds(5))
+      #expect(engine.isRunning)
+      #expect(store.state.avAudioUnit?.engine === engine)
+    }
+  }
+
+  @Test(
+    .dependencies {
+      $0.avAudioUnitMIDIInstrumentGenerator = .liveValue
+    }
+  )
   func audioSessionMediaServicesWereReset() async throws {
     try await initialized { store in
       NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)

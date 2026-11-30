@@ -42,12 +42,21 @@ public struct Synth {
     public var activePresetId: Preset.ID?
     public var firstTimeLoading = true
 
+    // TODO: see if there is a better way to model these booleans.
+
+    /// Set to `true` when the app has a valid audio session up and running
     @ObservationStateIgnored
     public var audioSessionActivated: Bool
+    /// Set to `true` when the app's audio output has been interrupted due to an external event such as a phone call.
+    @ObservationStateIgnored
     public var audioInterrupted = false
+    /// Set to `true` when the app is waiting for an audio session in order to create its audio graph for the synth.
+    @ObservationStateIgnored
     public var wantsAudioSession = true
+    /// The synth audio unbit that has been created for use in the app.
     @ObservationStateIgnored
     public var avAudioUnit: AVAudioUnitMIDIInstrument?
+    /// The view controller of the audio unit to use
     @ObservationStateIgnored
     public var viewController: ViewController?
 
@@ -66,6 +75,8 @@ public struct Synth {
     // Sent by AppRoot when app enters foreground mode
     case acquireAudioSession
     case activePresetIdChanged(Preset.ID?)
+    // Sent by monitorEngineConfigurationChange due to AVAudioEngineConfigurationChange
+    case audioEngineConfigurationChanged
     // Sent by monitorRouteChanged due to AVAudioSession.routeChangeNotification
     case audioSessionRouteChanged
     case audioInterruptionBegan(wasSuspended: Bool)
@@ -110,6 +121,7 @@ public struct Synth {
       return switch action {
       case .acquireAudioSession: acquireAudioSession(&state)
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
+      case .audioEngineConfigurationChanged: audioEngineConfigurationChanged(&state)
       case .audioSessionRouteChanged: audioSessionRouteChanged(&state)
       case .audioInterruptionBegan(let wasSuspended): interruptionBegan(&state, wasSuspended: wasSuspended)
       case .audioInterruptionEnded(let shouldResume): interruptionEnded(&state, shouldResume: shouldResume)
@@ -130,6 +142,7 @@ public struct Synth {
 
   private enum CancelId: String, CaseIterable {
     case synthCreateAudioUnit
+    case synthMonitorEngineConfigurationChange
     case synthMonitorInterruption
     case synthMonitorLastLoadFinished
     case synthMonitorMediaServices
@@ -203,15 +216,39 @@ extension Synth {
     return .none
   }
 
+  private func audioEngineConfigurationChanged(_ state: inout State) -> Effect<Action> {
+    log.info("audioEngineConfigurationChanged BEGIN")
+
+    // The engine has stopped itself due to a change in the output hardware (sample rate, channel count, or device). Tear
+    // down the graph and rebuild it so that the connections pick up the new hardware format.
+    destroyAudioGraph(&state)
+
+    // Usually we will still have an active audio session. If not, do nothing more until we do.
+    guard state.audioSessionActivated, !state.audioInterrupted, state.wantsAudioSession else {
+      log.info("audioEngineConfigurationChanged END - audio session not active")
+      return .none
+    }
+
+    startEngine(&state)
+    log.info("audioEngineConfigurationChanged END")
+    return .none
+  }
+
   private func audioSessionRouteChanged(_ state: inout State) -> Effect<Action> {
     log.info("audioSessionRouteChanged BEGIN")
+
+    // The route change notification can arrive before the engine has stopped due to the configuration change. Stop and tear
+    // down the graph now so that `startEngine` always rebuilds it instead of seeing a running engine and doing nothing.
+    destroyAudioGraph(&state)
+
     return restartAudioSession(&state)
   }
 
   private func beginMonitoring(_ state: inout State) -> Effect<Action> {
     log.info("beginMonitoring BEGIN")
     var actions = [
-      monitorLastLoadFinished(&state)
+      monitorLastLoadFinished(&state),
+      monitorEngineConfigurationChange()
     ]
 
 #if os(iOS)
@@ -315,6 +352,18 @@ extension Synth {
     }.cancellable(id: CancelId.synthMonitorLastLoadFinished, cancelInFlight: true)
   }
 
+  private func monitorEngineConfigurationChange() -> Effect<Action> {
+    log.info("monitorEngineConfigurationChange BEGIN")
+    guard let engine = audioGraph.engine else { return .none }
+    let notifications = NotificationCenter.default.notifications(named: .AVAudioEngineConfigurationChange, object: engine)
+    return .run { send in
+      for await _ in notifications {
+        log.debug("monitorEngineConfigurationChange - AVAudioEngineConfigurationChange fired")
+        await send(.audioEngineConfigurationChanged)
+      }
+    }.cancellable(id: CancelId.synthMonitorEngineConfigurationChange, cancelInFlight: true)
+  }
+
 #if os(iOS)
 
   private func monitorInterruption() -> Effect<Action> {
@@ -355,8 +404,15 @@ extension Synth {
   private func monitorRouteChanged(_ state: inout State) -> Effect<Action> {
     log.info("monitorRouteChanged BEGIN")
     return .run { send in
-      for await _ in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
-        log.debug("monitorMediaServices - routeChangeNotification fired")
+      for await notification in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
+        // Ignore category changes -- these are caused by our own `setCategory` call when (re)starting the audio session,
+        // and reacting to them would cause another restart.
+        if let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+           AVAudioSession.RouteChangeReason(rawValue: raw) == .categoryChange {
+          log.debug("monitorRouteChanged - ignoring categoryChange")
+          continue
+        }
+        log.debug("monitorRouteChanged - routeChangeNotification fired")
         await send(.audioSessionRouteChanged)
       }
     }.cancellable(id: CancelId.synthMonitorRouteChanged, cancelInFlight: true)
