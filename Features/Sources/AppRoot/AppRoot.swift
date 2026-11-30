@@ -237,8 +237,8 @@ public struct AppRoot {
       case .presetsList(.delegate(.missingSoundFontDetected(let soundFontId))):
         missingSoundFontDetected(&state, soundFontId: soundFontId)
       case .scenePhaseChanged(let phase): scenePhaseChanged(&state, phase: phase)
-      case .soundFontsList(.delegate(.presetSourceChanged(let presetSource))):
-        presetSourceChanged(&state, presetSource: presetSource)
+      case .soundFontsList(.delegate(.presetSourceChanged(let presetSource, deleted: let soundFontId))):
+        presetSourceChanged(&state, presetSource: presetSource, deleted: soundFontId)
       case .soundFontsList(.delegate(.edit(let soundFont))): showSoundFontEditor(&state, soundFont: soundFont)
       case .synth(.delegate(.changedPresetInfo(let presetId))): synthChangedPresetInfo(&state, presetId: presetId)
       case .synth(.delegate(.missingPresetInfo(let presetId))): synthMissingPresetInfo(&state, presetId: presetId)
@@ -431,7 +431,13 @@ extension AppRoot {
     return .send(.presetsList(.updateFetchAllQuery))
   }
 
-  private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?) -> Effect<Action> {
+  private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?, deleted: SoundFont.ID?) -> Effect<Action> {
+    if let deleted,
+       appActiveState.getActiveSoundFontId() == deleted {
+      appActiveState.setActiveSoundFontId(nil)
+      appActiveState.setActivePresetId(nil)
+      return synthNoActivePreset(&state)
+    }
     if let presetSource {
       if presetSource.isActive {
         appActiveState.setActiveSoundFontId(presetSource.id)
@@ -570,7 +576,7 @@ extension AppRoot {
   }
 
   private func synthChangedPresetInfo(_ state: inout State, presetId: Preset.ID) -> Effect<Action> {
-    appActiveState.setActivePresetId(nil)
+    appActiveState.setActivePresetId(presetId)
     return .merge(
       .send(.delayEffect(.activePresetIdChanged(presetId))),
       .send(.keyboard(.activePresetIdChanged(presetId))),
@@ -585,6 +591,7 @@ extension AppRoot {
     withAnimation(.smooth) {
       state.destination = .alert(.failedToLoadPreset())
     }
+    appActiveState.setActivePresetId(nil)
     return .merge(
       .send(.delayEffect(.activePresetIdChanged(nil))),
       .send(.keyboard(.activePresetIdChanged(nil))),
@@ -599,6 +606,7 @@ extension AppRoot {
     return .merge(
       .send(.delayEffect(.activePresetIdChanged(nil))),
       .send(.keyboard(.activePresetIdChanged(nil))),
+      .send(.presetsList(.presetSourceChanged(nil))),
       .send(.reverbEffect(.activePresetIdChanged(nil))),
       .send(.toolBar(.activePresetIdChanged(nil))),
       .send(.volumeMonitor(.activePresetIdChanged(nil)))

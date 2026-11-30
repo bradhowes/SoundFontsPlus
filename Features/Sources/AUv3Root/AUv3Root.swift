@@ -150,8 +150,8 @@ public struct AUv3Root {
       case .presetsList(.delegate(.missingSoundFontDetected(let soundFontId))):
           .send(.soundFontsList(.missingSoundFontDetected(soundFontId)))
       case .presetsList: .none
-      case .soundFontsList(.delegate(.presetSourceChanged(let presetSource))):
-        presetSourceChanged(&state, presetSource: presetSource)
+      case .soundFontsList(.delegate(.presetSourceChanged(let presetSource, deleted: let soundFontId))):
+        presetSourceChanged(&state, presetSource: presetSource, deleted: soundFontId)
       case .soundFontsList(.delegate(.edit(let soundFont))): showSoundFontEditor(&state, soundFont: soundFont)
       case .soundFontsList: .none
       case .tagsList(.delegate(.activeTagIdChanged(let tagId))): .send(.soundFontsList(.activeTagIdChanged(tagId)))
@@ -328,7 +328,7 @@ extension AUv3Root {
     return .send(.presetsList(.updateFetchAllQuery))
   }
 
-  private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?) -> Effect<Action> {
+  private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?, deleted: SoundFont.ID?) -> Effect<Action> {
     return .send(.presetsList(.presetSourceChanged(presetSource)))
   }
 

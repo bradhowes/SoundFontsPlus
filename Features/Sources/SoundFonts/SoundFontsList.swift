@@ -108,7 +108,7 @@ public struct SoundFontsList {
 
     @CasePathable
     public enum Delegate: Equatable {
-      case presetSourceChanged(PresetSource?)
+      case presetSourceChanged(PresetSource?, deleted: SoundFont.ID?)
       case edit(SoundFont)
     }
   }
@@ -452,12 +452,12 @@ extension SoundFontsList {
     for soundFontId in soundFontIds {
       if state.selectedPresetSource == .selected(soundFontId) {
         state.selectedPresetSource = nil
-        return .send(.delegate(.presetSourceChanged(state.activePresetSource)))
+        return .send(.delegate(.presetSourceChanged(state.activePresetSource, deleted: soundFontId)))
       }
 
       if state.activePresetSource == .active(soundFontId) {
         state.activePresetSource = nil
-        return .send(.delegate(.presetSourceChanged(state.activePresetSource)))
+        return .send(.delegate(.presetSourceChanged(state.activePresetSource, deleted: soundFontId)))
       }
     }
 
@@ -471,11 +471,11 @@ extension SoundFontsList {
         state.selectedPresetSource = nil
       }
       log.info("soundFontSelected END - is active preset source")
-      return .send(.delegate(.presetSourceChanged(available ? state.activePresetSource : nil)))
+      return .send(.delegate(.presetSourceChanged(available ? state.activePresetSource : nil, deleted: nil)))
     } else if state.selectedPresetSource != .selected(soundFontId) {
       state.selectedPresetSource = .selected(soundFontId)
       log.info("soundFontSelected END - is selected preset source")
-      return .send(.delegate(.presetSourceChanged(available ? state.selectedPresetSource : nil)))
+      return .send(.delegate(.presetSourceChanged(available ? state.selectedPresetSource : nil, deleted: nil)))
     }
     log.info("soundFontSelected END - .none")
     return .none
