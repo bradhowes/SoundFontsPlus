@@ -94,29 +94,6 @@ struct SF2LibAUTests {
   }
 
   @Test
-  func sendMIDI() async throws {
-    try await initialized { au in
-      let presetInfo: PresetLoadingInfo! = PresetLoadingInfo.for(id: 1)
-      #expect(presetInfo != nil)
-
-      let location = try SoundFontKind(
-        kind: presetInfo.kind,
-        location: presetInfo.location,
-        displayName: presetInfo.originalSoundFontName,
-      )
-
-      #expect(
-        au.sendLoadFileUsePreset(
-          path: location.url.path(percentEncoded: false),
-          preset: presetInfo.presetIndex
-        ) == true
-      )
-
-      au.startNote(60, withVelocity: 127, onChannel: 0)
-    }
-  }
-
-  @Test
   func setFullState() async throws {
     try await initialized { au in
       let presetInfo: PresetLoadingInfo! = PresetLoadingInfo.for(id: 1)

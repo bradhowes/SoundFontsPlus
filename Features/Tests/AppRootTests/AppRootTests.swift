@@ -86,7 +86,7 @@ struct AppRootTests {
     let instrument = avAudioUnit! as AVAudioUnitMIDIInstrument
 
     await store.receive(\.synth.startAudioSessionFinished, true) {
-      $0.synth.audioSessionActivated = true
+      $0.synth.sessionPhase = .active
     }
 
     await store.receive(\.synth.delegate.running, instrument) {
@@ -134,6 +134,7 @@ struct AppRootTests {
     await store.receive(\.reverbEffect.enabled.setValue, false)
     await store.receive(\.reverbEffect.wetDryMix.setValueSilently, 50.0)
     await store.receive(\.soundFontsList.delegate.presetSourceChanged, .active(1))
+    await store.receive(\.synth.delegate.changedPresetInfo, 1)
     await store.receive(\.volumeMonitor.delegate.reasonChanged, nil) { $0.toastState = nil }
     await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
     await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
@@ -142,8 +143,9 @@ struct AppRootTests {
     await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.presetsList.presetSourceChanged, .active(1)) { $0.presetsList.scrollToTarget = .preset(1) }
+    await store.receive(\.volumeMonitor.activePresetIdChanged, 1)
     await store.receive(\.keyboard.outputVolumeStateChanged, .unmuted) { $0.keyboard.muted = false }
-    await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoading = false }
+    await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoadingPreset = false }
 
     try await store.withExhaustivity(exhaustivity) {
       try await closure(store)
@@ -217,17 +219,10 @@ struct AppRootTests {
         $0.volumeMonitor.reason = nil
       }
       await store.receive(\.soundFontsList.delegate.presetSourceChanged, .active(1))
+      await store.receive(\.synth.delegate.changedPresetInfo, 2)
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
-
+      await store.receive(\.volumeMonitor.activePresetIdChanged, 2)
       await store.receive(\.synth.lastPresetLoadFinished)
-    }
-  }
-
-  @Test
-  func synthStopped() async throws {
-    try await initialized { store in
-      await store.send(\.synth.delegate.stopped)
-      await store.receive(\.volumeMonitor.stop)
     }
   }
 
@@ -253,7 +248,7 @@ struct AppRootTests {
       }
       await testClock.run()
       await store.receive(\.toolBar.clearTemporaryStatus) {
-        $0.synth.firstTimeLoading = false
+        $0.synth.firstTimeLoadingPreset = false
         $0.toolBar.temporaryStatus = nil
       }
     }
@@ -609,6 +604,25 @@ struct AppRootTests {
         $0.fontsAndTagsSplit.panesVisible = visiblePanes
       }
       await store.receive(\.fontsAndTagsSplit.delegate, .stateChanged(panesVisible: visiblePanes, position: 0.4))
+    }
+  }
+
+  @Test
+  func missingSoundFontInfo() async throws {
+    try await initialized { store in
+      await store.send(\.synth.delegate.missingPresetInfo, nil) {
+        $0.destination = .alert(.failedToLoadPreset())
+      }
+      await store.receive(\.volumeMonitor.activePresetIdChanged, nil) {
+        $0.volumeMonitor.reason = .noActivePreset
+        $0.volumeMonitor.activePresetId = nil
+      }
+      await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) {
+        $0.toastState = .noActivePreset
+      }
+      await store.receive(\.keyboard.outputVolumeStateChanged, .muted) {
+        $0.keyboard.muted = true
+      }
     }
   }
 

@@ -256,13 +256,7 @@ extension SF2LibAU {
       return
     }
 
-    // Note: my understanding is `fullState` should not change while the render thread is active. So, using auv3ActiveState to
-    // change the active preset will be OK when done via a change from an AUv3 host.
-    //
-    // However, the SoundFontsPlus app should *not* use this means to change the current preset since, in the app, the render
-    // thread is always running.
     let newActiveState = FullState(state: state).activeState
-
     guard newActiveState != self.auv3ActiveState else {
       log.info("applyFullState END - unchanged auv3ActiveState")
       return
@@ -287,6 +281,7 @@ extension SF2LibAU {
       return
     }
 
+    // Send a MIDI SysEx to change the new sound font and/or preset.
     if case let .external(bookmark) = location {
       if let data = bookmark.bookmark {
         log.info("applyFullState - calling engine.loadBookmarkAndPreset")

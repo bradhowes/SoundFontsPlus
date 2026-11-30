@@ -56,7 +56,7 @@ struct SynthTests {
 
       #expect(avAudioUnit != nil)
 
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
 
       try await closure(store)
@@ -80,8 +80,9 @@ struct SynthTests {
         $0.activePresetId = 2
       }
 
+      await store.receive(\.delegate.changedPresetInfo, 2)
       await store.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) {
-        $0.firstTimeLoading = false
+        $0.firstTimeLoadingPreset = false
       }
     }
   }
@@ -101,8 +102,9 @@ struct SynthTests {
         $0.activePresetId = 2
       }
 
+      await store.receive(\.delegate.changedPresetInfo, 2)
       await store.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) {
-        $0.firstTimeLoading = false
+        $0.firstTimeLoadingPreset = false
       }
 
       await store.send(\.activePresetIdChanged, 1) {
@@ -111,6 +113,7 @@ struct SynthTests {
         $0.activePresetId = 1
       }
 
+      await store.receive(\.delegate.changedPresetInfo, 1)
       await store.receive(\.lastPresetLoadFinished, timeout: .seconds(5))
     }
   }
@@ -123,8 +126,8 @@ struct SynthTests {
   func audioSessionRouteChanged() async throws {
     try await initialized { store in
       NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: nil)
-      await store.receive(\.audioSessionRouteChanged, timeout: .seconds(5)) { $0.audioSessionActivated = false }
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.receive(\.audioSessionRouteChanged, timeout: .seconds(5)) { $0.sessionPhase = .activating }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       let avAudioUnit = store.state.avAudioUnit
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
     }
@@ -144,7 +147,7 @@ struct SynthTests {
       )
       // Give the monitor a chance to (not) react
       try await Task.sleep(for: .milliseconds(250))
-      #expect(store.state.audioSessionActivated)
+      #expect(store.state.sessionPhase == .active)
     }
   }
 
@@ -171,8 +174,8 @@ struct SynthTests {
   func audioSessionMediaServicesWereReset() async throws {
     try await initialized { store in
       NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
-      await store.receive(\.mediaServicesWereReset) { $0.audioSessionActivated = false }
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.receive(\.mediaServicesWereReset) { $0.sessionPhase = .activating }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       let avAudioUnit = store.state.avAudioUnit
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
     }
@@ -183,21 +186,22 @@ struct SynthTests {
     try await initialized { store in
       await store.send(.audioInterruptionBegan(wasSuspended: false)) {
         $0.audioInterrupted = true
-        $0.audioSessionActivated = false
+        $0.sessionPhase = .inactive
       }
       await store.send(.acquireAudioSession)
       await store.send(.audioInterruptionEnded(shouldResume: false)) {
         $0.audioInterrupted = false
       }
-      #expect(!store.state.audioSessionActivated)
+      #expect(store.state.sessionPhase == .inactive)
 
       await store.send(.audioInterruptionBegan(wasSuspended: false)) {
         $0.audioInterrupted = true
       }
       await store.send(.audioInterruptionEnded(shouldResume: true)) {
         $0.audioInterrupted = false
+        $0.sessionPhase = .activating
       }
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       let avAudioUnit = store.state.avAudioUnit
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
     }
@@ -213,19 +217,25 @@ struct SynthTests {
     $backgroundProcessing.withLock { $0 = false }
     try await initialized { store in
       await store.send(\.releaseAudioSession) {
-        $0.audioSessionActivated = false
+        $0.sessionPhase = .inactive
         $0.wantsAudioSession = false
       }
-      await store.send(\.acquireAudioSession) { $0.wantsAudioSession = true }
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.send(\.acquireAudioSession) {
+        $0.wantsAudioSession = true
+        $0.sessionPhase = .activating
+      }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       let avAudioUnit = store.state.avAudioUnit
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
       await store.send(\.releaseAudioSession) {
-        $0.audioSessionActivated = false
+        $0.sessionPhase = .inactive
         $0.wantsAudioSession = false
       }
-      await store.send(\.acquireAudioSession) { $0.wantsAudioSession = true }
-      await store.receive(\.startAudioSessionFinished, true) { $0.audioSessionActivated = true }
+      await store.send(\.acquireAudioSession) {
+        $0.wantsAudioSession = true
+        $0.sessionPhase = .activating
+      }
+      await store.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
       await store.receive(\.delegate.running, avAudioUnit! as AVAudioUnitMIDIInstrument)
     }
   }

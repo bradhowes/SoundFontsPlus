@@ -30,7 +30,22 @@ public typealias ViewController = NSViewController
  Manages the audio session and synth creation for the app. Not used by the AUv3 extension, which instead relies on the AUv3
  factory mechanism to create the component and inject it into a UIKit view controller.
 
- NOTE: there is too much AVAudioSession management here -- should be it its own reducer.
+ There is only ever one instance of `Synth` and it lives for the duration of the application. There is logic to tear down the
+ instance, but this is more for testing where `TestStore` expects features to clean up after themselves before the test ends.
+
+ The feature will run the following tasks, some long-running:
+
+ - synthCreateAudioUnit -- creates a new SF2LibAU audio component off the main thread (only invoked once)
+ - synthMonitorEngineConfigurationChange - monitor for AVAudioEngine notifications about configuration changes (long-running)
+ - synthMonitorInterruption -- monitor for AudioSesion interruption notifications (long-running)
+ - synthMonitorLastLoadFinished -- monitor SF2LibAU for signs that a sound font loading / preset change is done (long-running)
+ - synthMonitorMediaServices -- monitor AudioSession for mediaServicesWereReset notifications (long-running)
+ - synthMonitorRouteChanged -- monitor AudioSession route changed notifications (long-running)
+ - synthPlayNote -- sends MIDI note on and MIDI note off after a preset change
+ - synthStartAudioSession -- start a new audio session including a audio graph that includes the synth and effecs
+ - synthStopAudioSession -- stop any existing audio session due to change in application state
+
+ NOTE: there is too much AVAudioSession management here -- should be in its own reducer. May also be true for preset changes.
  */
 @Reducer
 public struct Synth {
@@ -40,20 +55,34 @@ public struct Synth {
     public var loadedSoundFontId: SoundFont.ID?
     public var loadedPresetIndex: Int?
     public var activePresetId: Preset.ID?
-    public var firstTimeLoading = true
 
-    // TODO: see if there is a better way to model these booleans.
+    /// We do not want the Synth emitting a sound when the app first starts up.
+    public var firstTimeLoadingPreset = true
 
-    /// Set to `true` when the app has a valid audio session up and running
+    /// The phases of activating the app's audio session.
+    public enum SessionPhase: Equatable, Sendable {
+      /// There is no active audio session and no attempt to obtain one is in progress.
+      case inactive
+      /// An attempt to activate the audio session is in progress.
+      case activating
+      /// The app has a valid audio session up and running.
+      case active
+    }
+
+    /// The current state of the app's audio session. Note that `wantsAudioSession` and `audioInterrupted` are independent
+    /// inputs that determine whether the session may become `.active` (see `canRunAudio`).
     @ObservationStateIgnored
-    public var audioSessionActivated: Bool
+    public var sessionPhase: SessionPhase
     /// Set to `true` when the app's audio output has been interrupted due to an external event such as a phone call.
     @ObservationStateIgnored
     public var audioInterrupted = false
-    /// Set to `true` when the app is waiting for an audio session in order to create its audio graph for the synth.
+    /// Set to `true` when the app wants an audio session (e.g. it is in the foreground or background processing is enabled).
     @ObservationStateIgnored
     public var wantsAudioSession = true
-    /// The synth audio unbit that has been created for use in the app.
+
+    /// `true` when the app wants audio and nothing external prevents it from having it.
+    var canRunAudio: Bool { wantsAudioSession && !audioInterrupted }
+    /// The synth audio unit that has been created for use in the app.
     @ObservationStateIgnored
     public var avAudioUnit: AVAudioUnitMIDIInstrument?
     /// The view controller of the audio unit to use
@@ -63,11 +92,11 @@ public struct Synth {
     public init(
       loadedSoundFontId: SoundFont.ID? = nil,
       loadedPresetIndex: Int? = nil,
-      audioSessionActivated: Bool = false
+      sessionPhase: SessionPhase = .inactive
     ) {
       self.loadedSoundFontId = loadedSoundFontId
       self.loadedPresetIndex = loadedPresetIndex
-      self.audioSessionActivated = audioSessionActivated
+      self.sessionPhase = sessionPhase
     }
   }
 
@@ -96,9 +125,9 @@ public struct Synth {
 
     @CasePathable
     public enum Delegate: Equatable {
-      case missingPresetInfo(Preset.ID)
+      case changedPresetInfo(Preset.ID)
+      case missingPresetInfo(Preset.ID?)
       case running(AVAudioUnitMIDIInstrument)
-      case stopped
     }
   }
 
@@ -170,50 +199,48 @@ extension Synth {
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
     log.info("activePresetIdChanged BEGIN - presetId: \(presetId ?? -1)")
-    guard
-      let presetId = presetId
-    else {
-      log.info("activePresetIdChanged END - nil preset ID")
+
+    state.activePresetId = presetId
+    state.loadedPresetIndex = nil
+    state.loadedSoundFontId = nil
+
+    guard let avAudioUnit = state.avAudioUnit else {
+      log.info("activePresetIdChanged END - nil audioUnit")
       return .none
     }
 
-    guard
-      let avAudioUnit = state.avAudioUnit,
-      state.audioSessionActivated
-    else {
-      log.info("activePresetIdChanged END - nil audioUnit or inactive audio session")
-      return .none
+    guard let presetId = presetId else {
+      log.info("activePresetIdChanged END - nil presetId")
+      return .send(.delegate(.missingPresetInfo(presetId)))
     }
 
     guard let presetInfo = PresetLoadingInfo.for(id: presetId) else {
-      log.info("activePresetIdChanged END - no presetInfo")
-      return .none
+      log.info("loadActivePreset END - no presetInfo")
+      return .send(.delegate(.missingPresetInfo(presetId)))
     }
 
-    state.activePresetId = presetId
-
+    // Act like an AUv3 host and change the active state settings to reflect the new preset. The SF2LibAU code will see these
+    // changes and send itself a custom SysEx message that safely communicates the sound font to load and the preset to use.
     let activeState = AUv3ActiveState(
       soundFontName: presetInfo.originalSoundFontName,
       presetIndex: presetInfo.presetIndex,
       tagName: "All"
     )
+
     guard let fullState = try? FullState(activeState: activeState) else {
-      log.info("activePresetIdChanged END - failed to generate FullState from activeState")
-      return .none
+      log.info("loadActivePreset END - failed to generate FullState from activeState")
+      return .send(.delegate(.missingPresetInfo(presetId)))
     }
 
-    guard state.loadedPresetIndex != presetInfo.presetIndex || state.loadedSoundFontId != presetInfo.soundFontId else {
-      log.info("activePresetIdChanged END - no change")
-      return .none
+    if state.loadedPresetIndex != presetInfo.presetIndex || state.loadedSoundFontId != presetInfo.soundFontId {
+      log.info("soundFontId: \(presetInfo.soundFontId, privacy: .public) presetIndex: \(presetInfo.presetIndex, privacy: .public)")
+      avAudioUnit.auAudioUnit.fullState = fullState.state
+      state.loadedPresetIndex = presetInfo.presetIndex
+      state.loadedSoundFontId = presetInfo.soundFontId
     }
-
-    log.info("soundFontId: \(presetInfo.soundFontId, privacy: .public) presetIndex: \(presetInfo.presetIndex, privacy: .public)")
-    avAudioUnit.auAudioUnit.fullState = fullState.state
-    state.loadedPresetIndex = presetInfo.presetIndex
-    state.loadedSoundFontId = presetInfo.soundFontId
 
     log.info("activePresetIdChanged END")
-    return .none
+    return .send(.delegate(.changedPresetInfo(presetId)))
   }
 
   private func audioEngineConfigurationChanged(_ state: inout State) -> Effect<Action> {
@@ -224,7 +251,7 @@ extension Synth {
     destroyAudioGraph(&state)
 
     // Usually we will still have an active audio session. If not, do nothing more until we do.
-    guard state.audioSessionActivated, !state.audioInterrupted, state.wantsAudioSession else {
+    guard state.sessionPhase == .active, state.canRunAudio else {
       log.info("audioEngineConfigurationChanged END - audio session not active")
       return .none
     }
@@ -280,8 +307,8 @@ extension Synth {
   }
 
   private func lastPresetLoadFinished(_ state: inout State) -> Effect<Action> {
-    var firstTimeLoading = state.firstTimeLoading
-    log.info("lastPresetLoadFinished BEGIN - \(firstTimeLoading, privacy: .public)")
+    var firstTimeLoadingPreset = state.firstTimeLoadingPreset
+    log.info("lastPresetLoadFinished BEGIN - \(firstTimeLoadingPreset, privacy: .public)")
 
     guard
       let parameterTree = state.avAudioUnit?.parameterTree,
@@ -302,15 +329,15 @@ extension Synth {
     }
 
     let result: Effect<Action>
-    if firstTimeLoading {
-      firstTimeLoading = false
-      state.firstTimeLoading = firstTimeLoading
+    if firstTimeLoadingPreset {
+      firstTimeLoadingPreset = false
+      state.firstTimeLoadingPreset = firstTimeLoadingPreset
       result = .none
     } else {
       result = sendNoteOnOffSequence(state)
     }
 
-    log.info("lastPresetLoadFinished END - \(firstTimeLoading, privacy: .public)")
+    log.info("lastPresetLoadFinished END - \(firstTimeLoadingPreset, privacy: .public)")
     return result
   }
 
@@ -422,7 +449,7 @@ extension Synth {
 
   private func interruptionBegan(_ state: inout State, wasSuspended: Bool) -> Effect<Action> {
     state.audioInterrupted = !wasSuspended
-    state.audioSessionActivated = false
+    state.sessionPhase = .inactive
     destroyAudioGraph(&state)
     return .cancel(id: CancelId.synthStartAudioSession)
   }
@@ -430,7 +457,7 @@ extension Synth {
   private func interruptionEnded(_ state: inout State, shouldResume: Bool) -> Effect<Action> {
     guard state.audioInterrupted else { return .none }
     state.audioInterrupted = false
-    guard shouldResume, state.wantsAudioSession else { return .none }
+    guard shouldResume, state.canRunAudio else { return .none }
     return startAudioSession(&state)
   }
 
@@ -439,7 +466,7 @@ extension Synth {
     // App is moving to background state -- only release audio session if background processing is not enabled.
     if !backgroundProcessing {
       state.wantsAudioSession = false
-      state.audioSessionActivated = false
+      state.sessionPhase = .inactive
       let session = audioSession
       return .run { _ in
         await session.stop()
@@ -451,46 +478,10 @@ extension Synth {
 
   private func restartAudioSession(_ state: inout State) -> Effect<Action> {
     log.info("restartAudioSession - BEGIN")
-    state.audioSessionActivated = false
-    guard !state.audioInterrupted, state.wantsAudioSession else { return .none }
+    state.sessionPhase = .inactive
+    guard state.canRunAudio else { return .none }
     log.info("restartAudioSession - END")
     return startAudioSession(&state)
-  }
-
-  private func sendLoadFileUsePreset(_ avAudioUnit: AVAudioUnitMIDIInstrument, presetInfo: PresetLoadingInfo) -> Bool {
-    log.info("sendLoadFileUsePreset BEGIN - \(presetInfo, privacy: .public)")
-
-    guard
-      let location = try? SoundFontKind(
-        kind: presetInfo.kind,
-        location: presetInfo.location,
-        displayName: presetInfo.soundFontName,
-      )
-    else {
-      log.error("sendLoadFileUsePreset END - unexpected nil location for \(presetInfo, privacy: .public)")
-      return false
-    }
-
-    if case let .external(bookmark) = location {
-      guard let data = bookmark.bookmark else {
-        log.error("sendLoadFileUsePreset END - unexpected nil bookmark data for \(presetInfo, privacy: .public)")
-        return false
-      }
-
-      log.debug("sending bookmark data to synth - \(bookmark.url, privacy: .public)")
-
-      return avAudioUnit.sendLoadBookmarkUsePreset(
-        bookmark: data,
-        preset: presetInfo.presetIndex
-      )
-
-    } else {
-      log.debug("sending file path to synth - \(location.url, privacy: .public)")
-      return avAudioUnit.sendLoadFileUsePreset(
-        path: location.url.path(percentEncoded: false),
-        preset: presetInfo.presetIndex
-      )
-    }
   }
 
   private func sendNoteOnOffSequence(_ state: State) -> Effect<Action> {
@@ -516,8 +507,10 @@ extension Synth {
   }
 
   private func startAudioSession(_ state: inout State) -> Effect<Action> {
-    guard !state.audioSessionActivated else { return .none }
+    // Only begin activation from the inactive phase -- if already activating, the in-flight request will finish the job.
+    guard state.sessionPhase == .inactive else { return .none }
     log.info("startAudioSession BEGIN")
+    state.sessionPhase = .activating
     let session = audioSession
     return .run { send in
       let result = await session.start()
@@ -528,8 +521,11 @@ extension Synth {
 
   private func startAudioSessionFinished(_ state: inout State, result: Bool) -> Effect<Action> {
     log.info("startAudioSessionFinished BEGIN - \(result)")
-    guard !state.audioInterrupted, state.wantsAudioSession else { return .none }
-    state.audioSessionActivated = result
+    guard state.canRunAudio else {
+      state.sessionPhase = .inactive
+      return .none
+    }
+    state.sessionPhase = result ? .active : .inactive
     if result {
       startEngine(&state)
       return beginMonitoring(&state)
@@ -580,7 +576,7 @@ extension Synth {
     state.avAudioUnit = avAudioUnit
     state.viewController = viewController
 
-    if state.audioSessionActivated {
+    if state.sessionPhase == .active {
       return startAudioSessionFinished(&state, result: true)
     } else {
       return startAudioSession(&state)

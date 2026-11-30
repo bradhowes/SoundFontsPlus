@@ -354,7 +354,7 @@ struct ToolBarTests {
 
     await synth.withExhaustivity(.off(showSkippedAssertions: false)) {
       await synth.receive(\.synthAudioUnitCreated) {
-        $0.audioSessionActivated = true
+        $0.sessionPhase = .activating
       }
     }
 
@@ -368,7 +368,7 @@ struct ToolBarTests {
     }
 
     await synth.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) {
-      $0.firstTimeLoading = false
+      $0.firstTimeLoadingPreset = false
     }
 
     let store = try await store()

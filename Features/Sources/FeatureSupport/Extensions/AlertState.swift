@@ -277,6 +277,20 @@ All customizations have been removed.
       )
     }
   }
+
+  public static func failedToLoadPreset() -> Self {
+    Self {
+      TextState("Failed to Load Preset")
+    } actions: {
+      ButtonState(role: .none) { TextState("OK") }
+    } message: {
+      TextState(
+"""
+The synth was unable to load the requested preset. Check that the font file is available for the synth to access.
+"""
+      )
+    }
+  }
 }
 
 extension AlertState {

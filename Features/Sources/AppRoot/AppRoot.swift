@@ -240,9 +240,10 @@ public struct AppRoot {
       case .soundFontsList(.delegate(.presetSourceChanged(let presetSource))):
         presetSourceChanged(&state, presetSource: presetSource)
       case .soundFontsList(.delegate(.edit(let soundFont))): showSoundFontEditor(&state, soundFont: soundFont)
+      case .synth(.delegate(.changedPresetInfo(let presetId))): synthChangedPresetInfo(&state, presetId: presetId)
+      case .synth(.delegate(.missingPresetInfo(let presetId))): synthMissingPresetInfo(&state, presetId: presetId)
       case .synth(.delegate(.running(let avAudioUnit))):
           .merge(audioUnitCreated(&state, avAudioUnit: avAudioUnit), audioChainActive(&state))
-      case .synth(.delegate(.stopped)): audioChainInactive(&state)
       case .tagsList(.delegate(.activeTagIdChanged(let tagId))): activeTagIdChanged(&state, tagId: tagId)
       case .tagsList(.delegate(.edit(focus: let ordering))): showTagEditor(&state, focusOn: ordering)
       case .toolBar(.delegate(let action)): processToolBarAction(&state, action: action)
@@ -318,10 +319,6 @@ extension AppRoot {
     }
 
     return .merge(actions)
-  }
-
-  private func audioChainInactive(_ state: inout State) -> Effect<Action> {
-    return .send(.volumeMonitor(.stop))
   }
 
   private func createCloudDocumentsDirectory() -> Effect<Action> {
@@ -579,6 +576,17 @@ extension AppRoot {
   private func showTagEditor(_ state: inout State, focusOn: Int?) -> Effect<Action> {
     state.destination = .tagsEditor(.init(focused: focusOn))
     return .none
+  }
+
+  private func synthChangedPresetInfo(_ state: inout State, presetId: Preset.ID) -> Effect<Action> {
+    return .send(.volumeMonitor(.activePresetIdChanged(presetId)))
+  }
+
+  private func synthMissingPresetInfo(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
+    withAnimation(.smooth) {
+      state.destination = .alert(.failedToLoadPreset())
+    }
+    return .send(.volumeMonitor(.activePresetIdChanged(nil)))
   }
 
   private func volumeMonitorReasonChanged(_ state: inout State, reason: VolumeMonitor.Reason?) -> Effect<Action> {
