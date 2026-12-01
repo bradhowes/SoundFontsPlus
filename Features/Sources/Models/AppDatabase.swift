@@ -88,6 +88,8 @@ public func appDatabase(
       throw error
     } else if let dbPool {
       database = dbPool
+      // Keep `@FetchAll` / `@FetchOne` observations in sync with changes made by other processes.
+      try CrossProcessChangeObserver.install(in: dbPool)
     } else {
       fatalError("Failed to create DatabasePool instance")
     }
