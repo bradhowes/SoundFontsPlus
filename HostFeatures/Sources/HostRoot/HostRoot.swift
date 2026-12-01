@@ -331,6 +331,7 @@ public struct HostRootView: View {
         AUv3sListView(store: store.scope(state: \.synthsList, action: \.synthsList))
         PresetsListView(store: store.scope(state: \.presetsList, action: \.presetsList))
       }
+      .frame(maxHeight: 400)
       HStack(spacing: 32) {
         Text("AUv3 View")
           .bold()
