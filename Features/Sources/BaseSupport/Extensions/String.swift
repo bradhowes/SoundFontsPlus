@@ -1,6 +1,5 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
-public import CxxStdlib
 public import Foundation
 
 extension String {
@@ -70,6 +69,7 @@ extension String {
 
    This avoids the `String.init(_:)` initializer provided by the CxxStdlib overlay, which is not visible in some CI
    build environments. It only relies on `c_str()`, which Swift imports directly from the libc++ headers.
+   See https://github.com/swiftlang/swift/issues/93160 for an open issue about this.
 
    - parameter value: the C++ string to convert
    */
