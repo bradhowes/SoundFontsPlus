@@ -1,4 +1,4 @@
-// Copyright © 2025 Brad Howes. All rights reserved.
+// Copyright © 2025, 2026 Brad Howes. All rights reserved.
 
 import BaseSupport
 public import SF2Resources
@@ -20,7 +20,7 @@ nonisolated public struct Tag {
   public typealias ID = Tagged<Self, Int64>
 
   /**
-   The tags that exist in the app from the start. They also have predefined IDs that are negative so they never will collide with
+   The tags that exist in the app from the start. They also have predefined IDs that are negative so they will never collide with
    user IDs which autoincrement from 1.
    */
   public struct Ubiquitous {
