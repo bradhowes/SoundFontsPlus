@@ -1,5 +1,6 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
+import CxxStdlib
 import DependenciesTestSupport
 import Engine
 import Foundation
@@ -49,36 +50,36 @@ struct SF2ResourcesTests {
   @Test
   func fluidFontFileInfo() throws {
     let fileInfo = SF2ResourceTag.fluidFont.fileInfo!
-    #expect(fileInfo.embeddedName() == "Fluid R3 GM")
-    #expect(fileInfo.embeddedAuthor() == "Frank Wen")
-    #expect(fileInfo.embeddedComment() == "")
-    #expect(fileInfo.embeddedCopyright() == "Frank Wen 2000-2002")
+    #expect(String(fileInfo.embeddedName()) == "Fluid R3 GM")
+    #expect(String(fileInfo.embeddedAuthor()) == "Frank Wen")
+    #expect(String(fileInfo.embeddedComment()) == "")
+    #expect(String(fileInfo.embeddedCopyright()) == "Frank Wen 2000-2002")
     #expect(fileInfo.size() == 189)
   }
 
   @Test
   func freeFontFileInfo() throws {
     let fileInfo = SF2ResourceTag.freeFont.fileInfo!
-    #expect(fileInfo.embeddedName() == "Free Font GM Ver. 3.2")
-    #expect(fileInfo.embeddedAuthor() == "")
-    #expect(fileInfo.embeddedComment() == "")
-    #expect(fileInfo.embeddedCopyright() == "")
+    #expect(String(fileInfo.embeddedName()) == "Free Font GM Ver. 3.2")
+    #expect(String(fileInfo.embeddedAuthor()) == "")
+    #expect(String(fileInfo.embeddedComment()) == "")
+    #expect(String(fileInfo.embeddedCopyright()) == "")
 
     #expect(fileInfo.size() == 235)
     var presetInfo = try #require(fileInfo[0].value)
-    #expect(presetInfo.name() == "Piano 1")
+    #expect(String(presetInfo.name()) == "Piano 1")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 0)
     presetInfo = try #require(fileInfo[1].value)
-    #expect(presetInfo.name() == "Piano 2")
+    #expect(String(presetInfo.name()) == "Piano 2")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 1)
     presetInfo = try #require(fileInfo[2].value)
-    #expect(presetInfo.name() == "Piano 3")
+    #expect(String(presetInfo.name()) == "Piano 3")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 2)
     presetInfo = try #require(fileInfo[fileInfo.size() - 1].value)
-    #expect(presetInfo.name() == "SFX")
+    #expect(String(presetInfo.name()) == "SFX")
     #expect(presetInfo.bank() == 128)
     #expect(presetInfo.program() == 56)
   }
@@ -86,14 +87,14 @@ struct SF2ResourcesTests {
   @Test
   func rolandNicePianoFileInfo() throws {
     let fileInfo = SF2ResourceTag.rolandNicePiano.fileInfo!
-    #expect(fileInfo.embeddedName() == "User Bank")
-    #expect(fileInfo.embeddedAuthor() == "Vienna Master")
-    #expect(fileInfo.embeddedComment() == "Comments Not Present")
-    #expect(fileInfo.embeddedCopyright() == "Copyright Information Not Present")
+    #expect(String(fileInfo.embeddedName()) == "User Bank")
+    #expect(String(fileInfo.embeddedAuthor()) == "Vienna Master")
+    #expect(String(fileInfo.embeddedComment()) == "Comments Not Present")
+    #expect(String(fileInfo.embeddedCopyright()) == "Copyright Information Not Present")
 
     #expect(fileInfo.size() == 1)
     let presetInfo = try #require(fileInfo[0].value)
-    #expect(presetInfo.name() == "Nice Piano")
+    #expect(String(presetInfo.name()) == "Nice Piano")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 1)
   }
@@ -101,26 +102,26 @@ struct SF2ResourcesTests {
   @Test
   func museScoreFileInfo() throws {
     let fileInfo = SF2ResourceTag.museScore.fileInfo!
-    #expect(fileInfo.embeddedName() == "GeneralUser GS MuseScore version 1.442")
-    #expect(fileInfo.embeddedAuthor() == "S. Christian Collins")
-    #expect(fileInfo.embeddedComment() != "")
-    #expect(fileInfo.embeddedCopyright() == "2012 by S. Christian Collins")
+    #expect(String(fileInfo.embeddedName()) == "GeneralUser GS MuseScore version 1.442")
+    #expect(String(fileInfo.embeddedAuthor()) == "S. Christian Collins")
+    #expect(String(fileInfo.embeddedComment()) != "")
+    #expect(String(fileInfo.embeddedCopyright()) == "2012 by S. Christian Collins")
 
     #expect(fileInfo.size() == 270)
     var presetInfo = try #require(fileInfo[0].value)
-    #expect(presetInfo.name() == "Stereo Grand")
+    #expect(String(presetInfo.name()) == "Stereo Grand")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 0)
     presetInfo = try #require(fileInfo[1].value)
-    #expect(presetInfo.name() == "Bright Grand")
+    #expect(String(presetInfo.name()) == "Bright Grand")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 1)
     presetInfo = try #require(fileInfo[2].value)
-    #expect(presetInfo.name() == "Electric Grand")
+    #expect(String(presetInfo.name()) == "Electric Grand")
     #expect(presetInfo.bank() == 0)
     #expect(presetInfo.program() == 2)
     presetInfo = try #require(fileInfo[fileInfo.size() - 1].value)
-    #expect(presetInfo.name() == "SFX")
+    #expect(String(presetInfo.name()) == "SFX")
     #expect(presetInfo.bank() == 128)
     #expect(presetInfo.program() == 56)
   }

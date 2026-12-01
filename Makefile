@@ -10,7 +10,7 @@ BUILD_FLAGS = -skipMacroValidation \
               -scheme $(SCHEME) \
 	      -clonedSourcePackagesDirPath "$(WORKSPACE)"
 WORKSPACE = $(PWD)/.workspace
-XCB = | xcbeautify --renderer github-actions
+XCB = # | xcbeautify --renderer github-actions
 
 default: report
 
