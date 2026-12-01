@@ -10,6 +10,7 @@ build/
 DerivedData/
 .DerivedData-iOS/
 .DerivedData-macOS/
+coverage/
 
 ## Various settings
 *.pbxuser
@@ -55,6 +56,7 @@ coverage_macOS/
 .dependencies/
 .workspace/
 SoundFontsPlus/SF2ResourceFiles/Resources/FluidR3_GM.sf2
+logs_*/
 
 Features/Package.resolved
 SoundFontsPlus.xcworkspace/xcshareddata/swiftpm/Package.resolved
