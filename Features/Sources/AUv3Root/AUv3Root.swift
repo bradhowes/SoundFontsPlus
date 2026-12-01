@@ -8,6 +8,7 @@ public import CasePaths
 public import ComposableArchitecture
 import Engine
 import FeatureSupport
+public import Foundation
 public import Presets
 public import SF2LibAU
 import SQLiteData
@@ -36,7 +37,9 @@ public struct AUv3Root {
   }
 
   @ObservableState
-  public struct State: Equatable {
+  public struct State: Equatable, Identifiable {
+    /// Unique identifier for this AUv3 instance. Used by ``AUv3Instance`` to scope effect cancellation IDs to this instance.
+    public let id: UUID
     public let audioUnit: SF2LibAU
     @Presents public var destination: Destination.State?
     public var fontsAndPresetsSplit: SplitViewReducer.State
@@ -61,6 +64,7 @@ public struct AUv3Root {
     ) {
       log.info("State.init BEGIN")
 
+      self.id = UUID()
       self.audioUnit = audioUnit
       self.fontsAndPresetsSplit = fontsAndPresetsSplit ?? Self.makeFontsAndPresetsSplitState()
       self.fontsAndTagsSplit = fontsAndTagsSplit ?? Self.makeFontsAndTagsSplitState()
@@ -177,12 +181,22 @@ extension AUv3Root {
   /**
    Create and return new instance of AppRoot store after first establishing runtime dependencies.
 
+   The `AUv3Root` reducer is hosted inside an ``AUv3Instance`` so that its effects are cancelled independently of those
+   of any other AUv3 instance running in the same process. The returned store is scoped to the `AUv3Root` domain. It
+   holds a strong reference to the core of the wrapper store, so the wrapper does not need to be retained separately.
+
    - returns: new `AppRoot` store ready to use in ``AUv3RootView``
    */
   @MainActor
   public static func make(audioUnit: SF2LibAU) -> StoreOf<AUv3Root> {
     log.info("make BEGIN")
-    return StoreOf<AUv3Root>(initialState: AUv3Root.State(audioUnit: audioUnit)) { AUv3Root() }
+    let instanceStore = StoreOf<AUv3Instance>(initialState: .init(root: AUv3Root.State(audioUnit: audioUnit))) {
+      AUv3Instance()
+    }
+    guard let store = instanceStore.scope(\.root, action: \.root) else {
+      fatalError("make - unexpected nil AUv3Root state")
+    }
+    return store
   }
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
