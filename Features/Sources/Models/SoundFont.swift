@@ -1,5 +1,6 @@
 // Copyright © 2025, 2026 Brad Howes. All rights reserved.
 
+import BaseSupport
 import CxxStdlib
 import Dependencies
 import Engine
@@ -232,10 +233,10 @@ extension SoundFont {
         kind: kind,
         location: location,
         originalName: name,
-        embeddedName: String(fileInfo.embeddedName()),
-        embeddedComment: String(fileInfo.embeddedComment()),
-        embeddedAuthor: String(fileInfo.embeddedAuthor()),
-        embeddedCopyright: String(fileInfo.embeddedCopyright()),
+        embeddedName: String(stdString: fileInfo.embeddedName()),
+        embeddedComment: String(stdString: fileInfo.embeddedComment()),
+        embeddedAuthor: String(stdString: fileInfo.embeddedAuthor()),
+        embeddedCopyright: String(stdString: fileInfo.embeddedCopyright()),
         notes: ""
       )
     }.returning(\.self)
@@ -249,7 +250,7 @@ extension SoundFont {
     (0..<limit)
       .compactMap { presetIndex -> Preset.Draft? in
         guard let presetInfo = fileInfo[presetIndex].value else { return nil }
-        let name = String(presetInfo.name())
+        let name = String(stdString: presetInfo.name())
         return Preset.Draft(
             index: presetIndex,
             bank: Int(presetInfo.bank()),

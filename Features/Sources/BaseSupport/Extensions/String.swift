@@ -1,5 +1,6 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
+public import CxxStdlib
 public import Foundation
 
 extension String {
@@ -59,5 +60,20 @@ extension String {
     case .tail:
       return self.prefix(limit - indicator.count) + indicator
     }
+  }
+}
+
+extension String {
+
+  /**
+   Create a Swift string from a C++ `std::string`.
+
+   This avoids the `String.init(_:)` initializer provided by the CxxStdlib overlay, which is not visible in some CI
+   build environments. It only relies on `c_str()`, which Swift imports directly from the libc++ headers.
+
+   - parameter value: the C++ string to convert
+   */
+  public init(stdString value: borrowing std.string) {
+    self = unsafe String(cString: value.__c_strUnsafe())
   }
 }
