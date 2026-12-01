@@ -210,7 +210,7 @@ extension PresetsList {
     state.isSearchFieldPresented = false
     state.editingVisibility = false
     log.info("fullStateChanged END")
-    return .none
+    return updateFetchAllQuery(&state, showActive: true)
   }
 
   @discardableResult
