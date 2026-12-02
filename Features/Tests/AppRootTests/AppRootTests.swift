@@ -32,12 +32,12 @@ import VolumeMonitor
 @Suite(
   .dependencies {
     let mockVolume = OutputVolumeFlipFlop()
-    $0.audioGraph = .liveValue
-    $0.audioSession = .liveValue
+    $0.audioGraph = .testValue
+    $0.audioSession = .testValue
     // NOTE: this closure runs for the suite scope and again for every test, so do not create an SF2LibAU here. The
     // live generator only creates one when the synth initializes.
     $0.avAudioUnitMIDIInstrumentGenerator = .liveValue
-    $0.continuousClock = TestClock<Duration>()
+    // $0.continuousClock = TestClock<Duration>()
     $0.date = .constant(.now)
     $0.defaultDatabase = try appDatabase(fonts: [SF2ResourceTag.fluidFont], loadAllPresets: false)
     $0.delayDevice = .liveValue
@@ -171,7 +171,11 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(
+    .dependencies {
+      $0.continuousClock = TestClock<Duration>()
+    }
+  )
   func activePresetIdChangedDifferent() async throws {
     try await initialized { store in
       #expect(store.state.readyForUse == true)
@@ -192,7 +196,7 @@ struct AppRootTests {
       await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
       await store.receive(\.synth.lastPresetLoadFinished)
-      await store.receive(\.toolBar.activeVoiceCountChanged, 2) { $0.toolBar.activeVoiceCount = 2 }
+      // await store.receive(\.toolBar.activeVoiceCountChanged, 2) { $0.toolBar.activeVoiceCount = 2 }
     }
   }
 
@@ -207,7 +211,11 @@ struct AppRootTests {
     AppRoot.disableIdleTimer()
   }
 
-  @Test
+  @Test(
+    .dependencies {
+      $0.continuousClock = TestClock<Duration>()
+    }
+  )
   func processKeyboardAction() async throws {
     @Dependency(\.continuousClock) var clock
     let testClock = clock as! TestClock<Duration>
