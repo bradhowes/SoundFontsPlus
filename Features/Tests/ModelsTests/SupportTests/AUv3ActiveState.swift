@@ -30,7 +30,6 @@ struct AUv3ActiveStateTests {
   ) throws {
     @Shared(.auv3FontsAndPresetsSplitPosition) var fapsp = fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fatsp = fontsAndTagsSplitPosition
-    @Shared(.auv3StarFavoriteNames) var sfn = starFavoriteNames
     @Shared(.auv3TagsListVisible) var tlv = tagsListVisible
 
     let value = AUv3ActiveState(soundFontName: "Font 1", presetIndex: 1, tagName: Tag.Ubiquitous.all.displayName!)
@@ -38,7 +37,6 @@ struct AUv3ActiveStateTests {
     #expect(value.presetIndex == 1)
     #expect(value.tagName == "All")
 
-    #expect(value.starFavoriteNames == starFavoriteNames)
     #expect(value.tagsListVisible == tagsListVisible)
 
     #expect(value.fontsAndPresetsSplitPosition == fontsAndPresetsSplitPosition)
@@ -57,7 +55,6 @@ struct AUv3ActiveStateTests {
   ) throws {
     @Shared(.auv3FontsAndPresetsSplitPosition) var fapsp = fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fatsp = fontsAndTagsSplitPosition
-    @Shared(.auv3StarFavoriteNames) var sfn = starFavoriteNames
     @Shared(.auv3TagsListVisible) var tlv = tagsListVisible
 
     let value = AUv3ActiveState(soundFontName: "Font 1", presetIndex: 1, tagName: Tag.Ubiquitous.all.displayName!)
@@ -68,7 +65,6 @@ struct AUv3ActiveStateTests {
     #expect(decoded.presetIndex == 1)
     #expect(decoded.tagName == "All")
 
-    #expect(decoded.starFavoriteNames == starFavoriteNames)
     #expect(decoded.tagsListVisible == tagsListVisible)
 
     #expect(decoded.fontsAndPresetsSplitPosition == fontsAndPresetsSplitPosition)

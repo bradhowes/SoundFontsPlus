@@ -27,8 +27,6 @@ public struct AUv3ActiveState: Codable, Equatable {
   public let fontsAndPresetsSplitPosition: Double
   /// The location of the handle between the fonts and tags lists
   public let fontsAndTagsSplitPosition: Double
-  /// If true, prepend a 'star' to favorite names in the display
-  public let starFavoriteNames: Bool
   /// If true, show the tags list
   public let tagsListVisible: Bool
 
@@ -43,12 +41,10 @@ public struct AUv3ActiveState: Codable, Equatable {
 
     @Shared(.auv3FontsAndPresetsSplitPosition) var fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fontsAndTagsSplitPosition
-    @Shared(.auv3StarFavoriteNames) var starFavoriteNames
     @Shared(.auv3TagsListVisible) var tagsListVisible
 
     self.fontsAndPresetsSplitPosition = fontsAndPresetsSplitPosition
     self.fontsAndTagsSplitPosition = fontsAndTagsSplitPosition
-    self.starFavoriteNames = starFavoriteNames
     self.tagsListVisible = tagsListVisible
   }
 

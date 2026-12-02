@@ -28,8 +28,6 @@ extension SharedKey where Self == AppStorageKey<Note>.Default {
 // MARK: - InMemory Bool settings (AUv3)
 
 extension SharedKey where Self == InMemoryKey<Bool>.Default {
-  public static var auv3ShowOnlyFavorites: Self { Self[.inMemory(.auv3ShowOnlyFavorites), default: false] }
-  public static var auv3StarFavoriteNames: Self { Self[.inMemory(.auv3StarFavoriteNames), default: true] }
   public static var auv3TagsListVisible: Self { Self[.inMemory(.auv3TagsListVisible), default: false] }
   public static var isAUv3: Self { Self[.inMemory("isAUv3"), default: false] }
 }
@@ -52,8 +50,6 @@ extension SharedKey where Self == InMemoryKey<String>.Default {
 extension String {
   public static let auv3FontsAndPresetsSplitPosition = "auv3FontsAndPresetsSplitPosition"
   public static let auv3FontsAndTagsSplitPosition = "auv3FontsAndTagsSplitPosition"
-  public static let auv3ShowOnlyFavorites = "auv3ShowOnlyFavorites"
-  public static let auv3StarFavoriteNames = "auv3StarFavoriteNames"
   public static let auv3TagsListVisible = "auv3TagsListVisible"
 
   public static let loggingSubsystem = "loggingSubsystem"
