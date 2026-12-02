@@ -68,7 +68,7 @@ public struct Synth {
     }
 
     /// The current state of the app's audio session. Note that `wantsAudioSession` and `audioInterrupted` are independent
-    /// inputs that determine whether the session may become `.active` (see `canRunAudio`).
+    /// inputs that determine whether the session may become `.active` (see `canRunEngine`).
     @ObservationStateIgnored
     public var sessionPhase: SessionPhase
     /// Set to `true` when the app's audio output has been interrupted due to an external event such as a phone call.
@@ -79,7 +79,7 @@ public struct Synth {
     public var wantsAudioSession = true
 
     /// `true` when the app wants audio and nothing external prevents it from having it.
-    var canRunAudio: Bool { wantsAudioSession && !audioInterrupted }
+    var canRunEngine: Bool { wantsAudioSession && !audioInterrupted }
     /// The synth audio unit that has been created for use in the app.
     @ObservationStateIgnored
     public var avAudioUnit: AVAudioUnitMIDIInstrument?
@@ -113,7 +113,7 @@ public struct Synth {
     case playNote
     // Sent by AppRoot when app enters background mode
     case releaseAudioSession
-    case startAudioSessionFinished(Bool)
+    case startAudioSessionFinished(started: Bool)
     case synthAudioUnitCreated(AVAudioUnitMIDIInstrument, ViewController)
     case synthAudioUnitCreationFailed
 
@@ -156,7 +156,7 @@ public struct Synth {
       case .mediaServicesWereReset: restartAudioSession(&state)
       case .playNote: sendNoteOnOffSequence(state)
       case .releaseAudioSession: releaseAudioSession(&state)
-      case .startAudioSessionFinished(let result): startAudioSessionFinished(&state, result: result)
+      case .startAudioSessionFinished(let started): startAudioSessionFinished(&state, started: started)
       case let .synthAudioUnitCreated(avAudioUnit, viewController):
         synthAudioUnitCreated(&state, avAudioUnit: avAudioUnit, viewController: viewController)
       case .synthAudioUnitCreationFailed: synthAudioUnitCreationFailed()
@@ -193,7 +193,7 @@ extension Synth {
   }
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
-    log.info("activePresetIdChanged BEGIN - presetId: \(presetId ?? -1)")
+    log.info("activePresetIdChanged BEGIN - presetId: \(presetId ?? -1, privacy: .public)")
 
     state.activePresetId = presetId
 
@@ -240,7 +240,7 @@ extension Synth {
     destroyAudioGraph(&state)
 
     // Usually we will still have an active audio session. If not, do nothing more until we do.
-    guard state.sessionPhase == .active, state.canRunAudio else {
+    guard state.sessionPhase == .active, state.canRunEngine else {
       log.info("audioEngineConfigurationChanged END - audio session not active")
       return .none
     }
@@ -446,7 +446,7 @@ extension Synth {
   private func interruptionEnded(_ state: inout State, shouldResume: Bool) -> Effect<Action> {
     guard state.audioInterrupted else { return .none }
     state.audioInterrupted = false
-    guard shouldResume, state.canRunAudio else { return .none }
+    guard shouldResume, state.canRunEngine else { return .none }
     return startAudioSession(&state)
   }
 
@@ -468,13 +468,13 @@ extension Synth {
   private func restartAudioSession(_ state: inout State) -> Effect<Action> {
     log.info("restartAudioSession - BEGIN")
     state.sessionPhase = .inactive
-    guard state.canRunAudio else { return .none }
+    guard state.canRunEngine else { return .none }
     log.info("restartAudioSession - END")
     return startAudioSession(&state)
   }
 
   private func sendNoteOnOffSequence(_ state: State) -> Effect<Action> {
-    log.debug("sendNoteOnOffSequence BEGIN - \(playSoundOnPresetChange) ")
+    log.debug("sendNoteOnOffSequence BEGIN - \(playSoundOnPresetChange, privacy: .public) ")
 
     guard let avAudioUnit = state.avAudioUnit else {
       log.debug("sendNoteOnOffSequence END - !avAudioUnit")
@@ -503,19 +503,19 @@ extension Synth {
     let session = audioSession
     return .run { send in
       let result = await session.start()
-      log.info("startAudioSession END - \(result)")
-      await send(.startAudioSessionFinished(result))
+      log.info("startAudioSession END - \(result, privacy: .public)")
+      await send(.startAudioSessionFinished(started: result))
     }.cancellable(id: CancelId.synthStartAudioSession, cancelInFlight: true)
   }
 
-  private func startAudioSessionFinished(_ state: inout State, result: Bool) -> Effect<Action> {
-    log.info("startAudioSessionFinished BEGIN - \(result)")
-    guard state.canRunAudio else {
+  private func startAudioSessionFinished(_ state: inout State, started: Bool) -> Effect<Action> {
+    log.info("startAudioSessionFinished BEGIN - \(started, privacy: .public)")
+    guard state.canRunEngine else {
       state.sessionPhase = .inactive
       return .none
     }
-    state.sessionPhase = result ? .active : .inactive
-    if result {
+    state.sessionPhase = started ? .active : .inactive
+    if started {
       startEngine(&state)
       return beginMonitoring(&state)
     }
@@ -530,7 +530,7 @@ extension Synth {
     }
 
     let started = audioGraph.start(audioGraph.engine, avAudioUnit)
-    log.info("startEngine END - \(started)")
+    log.info("startEngine END - \(started, privacy: .public)")
   }
 
   private func synthAudioUnitCreate(_ state: inout State) -> Effect<Action> {
@@ -544,7 +544,7 @@ extension Synth {
         return
       }
 
-      log.debug("synthAudioUnitCreate - synth: \(avAudioUnit.description)")
+      log.debug("synthAudioUnitCreate - synth: \(avAudioUnit.description, privacy: .public)")
       guard let viewController = await avAudioUnit.auAudioUnit.requestViewController() else {
         log.error("synthAudioUnitCreate - failed to get AVAudioUnit view controller")
         await send(.synthAudioUnitCreationFailed)
@@ -566,7 +566,7 @@ extension Synth {
     state.viewController = viewController
 
     if state.sessionPhase == .active {
-      return startAudioSessionFinished(&state, result: true)
+      return startAudioSessionFinished(&state, started: true)
     } else {
       return startAudioSession(&state)
     }

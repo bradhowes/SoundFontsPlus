@@ -243,8 +243,7 @@ public struct AppRoot {
       case .synth(.delegate(.changedPresetInfo(let presetId))): synthChangedPresetInfo(&state, presetId: presetId)
       case .synth(.delegate(.missingPresetInfo(let presetId))): synthMissingPresetInfo(&state, presetId: presetId)
       case .synth(.delegate(.noActivePreset)): synthNoActivePreset(&state)
-      case .synth(.delegate(.running(let avAudioUnit))):
-          .merge(audioUnitCreated(&state, avAudioUnit: avAudioUnit), audioChainActive(&state))
+      case .synth(.delegate(.running(let avAudioUnit))): audioUnitCreated(&state, avAudioUnit: avAudioUnit)
       case .tagsList(.delegate(.activeTagIdChanged(let tagId))): activeTagIdChanged(&state, tagId: tagId)
       case .tagsList(.delegate(.edit(focus: let ordering))): showTagEditor(&state, focusOn: ordering)
       case .toolBar(.delegate(let action)): processToolBarAction(&state, action: action)
@@ -294,22 +293,14 @@ extension AppRoot {
   }
 
   private func audioUnitCreated(_ state: inout State, avAudioUnit: AVAudioUnitMIDIInstrument) -> Effect<Action> {
+    // The synth is up and running with an active audio session. Safe to monitor its state now.
+    state.readyForUse = true
     installMIDIMonitor(midiInstrument: avAudioUnit)
     return .merge(
       .send(.toolBar(.audioUnitCreated(avAudioUnit))),
-      .send(.keyboard(.midiInstrumentCreated(avAudioUnit)))
+      .send(.keyboard(.midiInstrumentCreated(avAudioUnit))),
+      activePresetIdChanged(&state, presetId: state.presetsList.activePresetId, forced: true)
     )
-  }
-
-  private func audioChainActive(_ state: inout State) -> Effect<Action> {
-    // The synth is up and running with an active audio session. Safe to monitor its state now.
-    var actions: [Effect<Action>] = [.send(.volumeMonitor(.start))]
-    if !state.readyForUse {
-      state.readyForUse = true
-      actions.append(activePresetIdChanged(&state, presetId: state.presetsList.activePresetId, forced: true))
-    }
-
-    return .merge(actions)
   }
 
   private func createCloudDocumentsDirectory() -> Effect<Action> {

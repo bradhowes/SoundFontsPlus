@@ -55,6 +55,7 @@ public struct ToolBar {
   public struct State: Equatable {
     public var activeVoiceCount: Int
     public var editingPresetVisibility: Bool
+    @ObservationStateIgnored
     @Shared(.effectsPanelVisible) public var effectsPanelVisible: Bool
     public var fileImporter: FileImporter.State
     public var highestKey: Note
@@ -69,8 +70,9 @@ public struct ToolBar {
     public var hasMoreButton: Bool
     @ObservationStateIgnored
     public var helpInfoRestoration: HelpInfoRestoration?
+    @ObservationStateIgnored
     public let isAUv3: Bool
-
+    @ObservationStateIgnored
     @Shared(.starFavoriteNames) public var starFavoriteNames
     public var showingPresetSymbol: Bool { starFavoriteNames && isFavorite && temporaryStatus == nil }
     public var statusTextValue: String { temporaryStatus?.text ?? displayName }
@@ -239,6 +241,7 @@ public struct ToolBar {
 extension ToolBar {
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
+    log.info("activePresetIdChanged - \(presetId ?? -1, privacy: .public)")
     if let presetId = presetId,
        let presetInfo = PresetInfo.with(id: presetId) {
       state.displayName = presetInfo.displayName
@@ -247,7 +250,8 @@ extension ToolBar {
       state.displayName = "-"
       state.isFavorite = false
     }
-    return clearTemporaryStatus(&state)
+    state.temporaryStatus = nil
+    return .none
   }
 
   private func activeVoiceCountChanged(_ state: inout State, count: Int) -> Effect<Action> {
@@ -256,14 +260,16 @@ extension ToolBar {
   }
 
   private func audioUnitCreated(_ state: inout State, audioUnit: AVAudioUnitMIDIInstrument) -> Effect<Action> {
+    log.debug("audioUnitCreated")
+    state.temporaryStatus = nil
     return .merge(
-      clearTemporaryStatus(&state),
       monitorActiveVoiceCount(&state, audioUnit: audioUnit),
-      .send(.midiTrafficIndicator(.initialize)),
+      .send(.midiTrafficIndicator(.initialize))
     )
   }
 
   private func clearTemporaryStatus(_ state: inout State) -> Effect<Action> {
+    log.debug("clearTemporaryStatus")
     state.temporaryStatus = nil
     return .none
   }

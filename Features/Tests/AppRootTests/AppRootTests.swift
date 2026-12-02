@@ -100,14 +100,9 @@ struct AppRootTests {
     }
     await store.receive(\.keyboard.midiInstrumentCreated, instrument) { $0.keyboard.midiInstrument = instrument }
 
-    await store.receive(\.volumeMonitor.start) { $0.volumeMonitor.reason = .noActivePreset }
     await store.receive(\.synth.activePresetIdChanged, 1) { $0.synth.activePresetId = 1 }
     await store.receive(\.toolBar.midiTrafficIndicator.initialize)
-    await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) { $0.toastState = .noActivePreset }
     await store.receive(\.synth.delegate.changedPresetInfo, 1)
-    await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
-
-    // await store.receive(\.appReview.ask)
     await store.receive(\.delayEffect.activePresetIdChanged, 1) { $0.delayEffect.activePresetId = 1 }
     await store.receive(\.keyboard.activePresetIdChanged, 1)
     await store.receive(\.reverbEffect.activePresetIdChanged, 1) { $0.reverbEffect.activePresetId = 1 }
@@ -125,14 +120,12 @@ struct AppRootTests {
     await store.receive(\.reverbEffect.enabled.setValue, false)
     await store.receive(\.reverbEffect.wetDryMix.setValueSilently, 50.0)
     await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
-    await store.receive(\.volumeMonitor.delegate.reasonChanged, nil) { $0.toastState = nil }
     await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
     await store.receive(\.delayEffect.feedback.track.valueChanged, 25.0)
     await store.receive(\.delayEffect.cutoff.track.valueChanged, 12000.0)
     await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.presetsList.presetSourceChanged, .active(1)) { $0.presetsList.scrollToTarget = .preset(1) }
-    await store.receive(\.keyboard.outputVolumeStateChanged, .unmuted) { $0.keyboard.muted = false }
     await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoadingPreset = false }
 
     try await store.withExhaustivity(exhaustivity) {
@@ -140,7 +133,6 @@ struct AppRootTests {
     }
 
     await store.send(.deinitialize)
-
     await store.receive(\.delayEffect.deinitialize)
     await store.receive(\.keyboard.deinitialize)
     await store.receive(\.presetsList.deinitialize)
