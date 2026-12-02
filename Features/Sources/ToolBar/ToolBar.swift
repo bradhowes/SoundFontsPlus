@@ -354,11 +354,12 @@ extension ToolBar {
   }
 
   private func monitorActiveVoiceCount(_ state: inout State, audioUnit: AVAudioUnitMIDIInstrument) -> Effect<Action> {
+    log.info("monitorActiveVoiceCount - BEGIN")
     guard
       let parameterTree = audioUnit.parameterTree,
       let parameter = parameterTree.parameter(withAddress: SF2.Render.Engine.ParameterAddress.activeVoiceCount.rawValue)
     else {
-      log.info("no parameter tree to monitor")
+      log.error("monitorActiveVoiceCount - no parameter tree to monitor")
       return .none
     }
 

@@ -335,12 +335,11 @@ struct ToolBarTests {
   }
 
   @Test(
-    .disabled(),
     .dependencies {
       $0.audioGraph = .liveValue
-      $0.audioSession = MockAudioSession().audioSession
+      $0.audioSession = AudioSession.testValue
       $0.avAudioUnitMIDIInstrumentGenerator = await .constant()
-      $0.continuousClock = .immediate
+      $0.continuousClock = .continuous
       $0.defaultDatabase = try appDatabase(loadAllPresets: false)
       $0.delayDevice = .liveValue
       $0.reverbDevice = .liveValue
@@ -352,39 +351,34 @@ struct ToolBarTests {
     let synth = TestStore(initialState: Synth.State()) { Synth() }
     await synth.send(.initialize)
 
+    var audioUnit: AVAudioUnitMIDIInstrument!
     await synth.withExhaustivity(.off(showSkippedAssertions: false)) {
       await synth.receive(\.synthAudioUnitCreated) {
         $0.sessionPhase = .activating
+        audioUnit = $0.avAudioUnit
       }
     }
 
-    @Dependency(\.avAudioUnitMIDIInstrumentGenerator) var avAudioUnitMIDIInstrumentGenerator
-    await synth.receive(\.delegate.running, avAudioUnitMIDIInstrumentGenerator.generate()!)
-
-    await synth.send(\.activePresetIdChanged, 2) {
-      $0.activePresetId = 2
-    }
-
-    await synth.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) {
-      $0.firstTimeLoadingPreset = false
-    }
+    await synth.receive(\.startAudioSessionFinished, true) { $0.sessionPhase = .active }
+    await synth.receive(\.delegate.running, audioUnit)
+    await synth.send(\.activePresetIdChanged, 2) { $0.activePresetId = 2 }
+    await synth.receive(\.delegate.changedPresetInfo, 2)
+    await synth.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) { $0.firstTimeLoadingPreset = false }
 
     let store = try await store()
-
-    await store.send(.audioUnitCreated(synth.state.avAudioUnit!)) {
+    await store.send(.initialize(false))
+    await store.send(.activePresetIdChanged(2)) {
       $0.temporaryStatus = nil
+      $0.displayName = "Bright Yamaha Grand"
     }
+    await store.send(.audioUnitCreated(synth.state.avAudioUnit!))
+
+    await store.receive(\.midiTrafficIndicator.initialize)
 
     await synth.send(\.playNote)
 
-    await store.withExhaustivity(.off(showSkippedAssertions: false)) {
-
-      // This is a bit hacky due to using a real AUv3 component.
-      await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10))
-      if store.state.activeVoiceCount > 0 {
-        await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10))
-      }
-    }
+    await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10)) { $0.activeVoiceCount = 2 }
+    await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10)) { $0.activeVoiceCount = 0 }
 
     await synth.send(.deinitialize)
     await store.send(.deinitialize)
