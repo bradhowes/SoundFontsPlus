@@ -20,6 +20,10 @@ public import Tagged
 nonisolated public struct SoundFont {
   public typealias ID = Tagged<Self, Int64>
 
+  /**
+   The unique ID for a sound font. The value is supplied by SQLite due to the "INTEGER PRIMARY KEY AUTOINCREMENT" configuration
+   for the field. As such, it never repeats, even if a sound font is deleted and then added again.
+   */
   public let id: ID
 
   /**
@@ -68,7 +72,8 @@ nonisolated public struct SoundFont {
 }
 
 extension SoundFont {
-  static public var indexedNameColumnIndexName: String { "\(tableName)-originalName" }
+  static public var indexedNameColumn: String { "originalName" }
+  static public var indexedNameColumnIndexName: String { "\(tableName)-\(indexedNameColumn)" }
 
   static func migrate(_ migrator: inout DatabaseMigrator) {
     migrator.registerMigration(Self.tableName) { db in
@@ -79,7 +84,7 @@ extension SoundFont {
         "displayName" TEXT NOT NULL,
         "kind" INTEGER NOT NULL,
         "location" BLOB NOT NULL,
-        "originalName" TEXT NOT NULL,
+        "\(raw: Self.indexedNameColumn)" TEXT NOT NULL,
         "embeddedName" TEXT NOT NULL,
         "embeddedComment" TEXT NOT NULL,
         "embeddedAuthor" TEXT NOT NULL,
@@ -93,7 +98,7 @@ extension SoundFont {
       try #sql(
       """
       CREATE INDEX IF NOT EXISTS "\(raw: Self.indexedNameColumnIndexName)" ON "\(raw: Self.tableName)" (
-        "originalName"
+        "\(raw: Self.indexedNameColumn)"
       )
       """
       )

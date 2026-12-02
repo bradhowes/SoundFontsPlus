@@ -15,18 +15,22 @@ private let unsetAudioUnitShortName = "-"
  When created for use in the SoundFontsPlus app, it will have no UI. However, the `SoundFontsPlusAU` target does, created via the
  `AUv3Root` feature.
 
- For proper AUv3 operation, we have to be careful how we interact with the rendering thread which begins with the function closure
- returned from ``internalRenderBlock``. The code there immediately calls into SF2Lib's Engine code.
+ For proper AUv3 operation, be careful interacting with the rendering thread which begins with the function closure returned from
+ ``internalRenderBlock``. The code there immediately calls into SF2Lib's Engine code to obtain rendered audio samples.
 
- The AUv3 component needs to react to changes to ``fullState`` which can be set by a host to reconfigure the AUv3 component. The
- code pulls out bits that allow the audio unit to set the right sound font and preset to use. However, the user can change the
- current preset at any time, and if the host then queries the ``fullState`` value, it must contain the right bits so that a later
+ The AUv3 component reacts to changes to ``fullState`` which can be set by a host to reconfigure the AUv3 component. The code pulls
+ out bits that allow the audio unit to set the right sound font and preset to use. However, the user can change the current preset
+ at any time, and if the host then queries the ``fullState`` value, it must contain the right bits so that a later
  restoration of the ``fullState`` value will restore the use of the updated sound font and preset.
+
+ An AUv3 has a property called ``audioUnitShortName`` which by common convention holds the name of the preset in use. Usually space
+ for the name is at a premium in the host display, so for now it holds the name of the active sound font preset. There is no
+ similar feature to convey the active sound font name.
  */
 @objc public final class SF2LibAU: AUAudioUnit {
 
   private var _audioUnitShortName: String = unsetAudioUnitShortName
-  public private(set) var engine: SF2Engine?
+  public private(set) var engine: SF2Engine
   public private(set) var auv3ActiveState: AUv3ActiveState?
 
   private var dryBus: AUAudioUnitBus
@@ -86,6 +90,8 @@ sub: \(componentDescription.componentSubType.stringValue, privacy: .public)
     }
 
     let engine = SF2Engine()
+
+    // TODO: make this build configurable constants. I do not think they are worthy to be configurable by the user.
     engine.setMinimumNoteDuration(10)
     engine.setRenderingTimeBudgetScaling(0.85)
 
@@ -183,7 +189,7 @@ extension SF2LibAU {
 
     // Adjust the engine to use the given format. The engine is sensitive to the sample rate and channel count. The host
     // has set the `maximumFramesToRender` so we also forward that along.
-    engine?.setRenderingFormat(3, format, maximumFramesToRender)
+    engine.setRenderingFormat(outputBusses.count, format, maximumFramesToRender)
 
     // NOTE: not sure this is correct behavior.
     for index in 0..<outputBusses.count {
@@ -207,11 +213,14 @@ extension SF2LibAU {
   // We do generate output
   public override var canPerformOutput: Bool { true }
 
-  /// Provide a block that asks the internal SF2 `engine` to render samples.
+  /**
+   Provide a block that asks the internal SF2 `engine` to render samples. NOTE: best to consider rendering active when this is
+   called. However, logs show that it may be invoked *before* ``allocateRenderResources()``. Safe to assume that rendering is
+   active once this is called *after* ``allocateRenderResources()``.
+   */
   public override var internalRenderBlock: AUInternalRenderBlock {
     log.info("internalRenderBlock BEGIN")
-    // swiftlint:disable:next force_unwrapping
-    return unsafe engine!.getRenderBlock()
+    return unsafe engine.getRenderBlock()
   }
 }
 
@@ -249,17 +258,19 @@ extension SF2LibAU {
   private func applyFullState(_ newValue: [String: Any]?) {
     log.info("applyFullState BEGIN")
 
-    // Unlike in the getter, the base class throws an exception when given a value here.
+    // NOTE: unlike in the getter, the base class throws an exception when invoked, so never call `super.fullState = …`
     guard let state = newValue else {
       self.auv3ActiveState = nil
-      log.info("applyFullState END - nil newValue")
+      log.error("applyFullState END - nil newValue")
       return
     }
 
+    // Attempt to generate an AUv3ActiveState from the given dictionary. If successful, various @Shared properties are set with
+    // values from the state.
     let newActiveState = FullState(state: state).activeState
     self.auv3ActiveState = newActiveState
     guard let newActiveState else {
-      log.info("applyFullState END - nil/invalid activeState fron newValue")
+      log.error("applyFullState END - nil/invalid activeState fron newValue")
       return
     }
 
@@ -272,27 +283,17 @@ extension SF2LibAU {
         displayName: presetLoadingInfo.soundFontName
       )
     else {
-      log.info("applyFullState END - failed to obtain valid location")
+      log.error("applyFullState END - failed to obtain valid location")
       return
     }
 
-    // Send a MIDI SysEx to change the new sound font and/or preset.
-    if case let .external(bookmark) = location {
-      if let data = bookmark.bookmark {
-        log.info("applyFullState - calling engine.loadBookmarkAndPreset")
-        let sent = sendLoadBookmark(data: data, presetIndex: presetLoadingInfo.presetIndex)
-        log.info("applyFullState - sent: \(sent, privacy: .public)")
-      }
-    } else {
-      log.info("applyFullState - calling engine.loadFileAndPreset")
-      let sent = sendLoadURL(url: location.url, presetIndex: presetLoadingInfo.presetIndex)
-      log.info("applyFullState - sent: \(sent, privacy: .public)")
-    }
+    loadPreset(location: location, presetIndex: presetLoadingInfo.presetIndex)
 
     // For the associated AUAudioUnitPreset we use the name of the preset and the negative preset index value (non-negative integer
-    // values are for factory presets). These are just unique placeholders, not actually used for addressing presets.
+    // values are for factory presets). These are just unique placeholders, not actually used for addressing presets. However, a
+    // host *could*
     let preset = AUAudioUnitPreset()
-    preset.number = -Int(newActiveState.presetIndex)
+    preset.number = Int(newActiveState.presetIndex)
     preset.name = presetLoadingInfo.presetName
     currentPreset = preset
 
@@ -302,6 +303,40 @@ extension SF2LibAU {
     didChangeValue(for: \.audioUnitShortName)
 
     self.fullStateChanged()
+  }
+
+  private func loadPreset(location: SoundFontKind, presetIndex: Int) {
+
+    // Hosts may set `fullState` before render resources are allocated, but a SysEx sent then is never rendered so the preset
+    // is never loaded. Since there is no render thread to race with, it is safe to have the engine load it directly. Alternatively,
+    // after allocating render resources, apply whatver is found in `fullState`.
+    if !renderResourcesAllocated {
+      if case let .external(bookmark) = location {
+        if let data = bookmark.bookmark {
+          log.info("loadPreset - calling engine.loadBookmarkAndPreset")
+          let response = engine.loadBookmarkAndPreset(data, presetIndex)
+          log.info("loadPreset - response: \(String(describing: response), privacy: .public)")
+        }
+      } else {
+        log.info("loadPreset - calling engine.loadFileAndPreset")
+        let response = engine.loadFileAndPreset(std.string(location.url.path(percentEncoded: false)), presetIndex)
+        log.info("loadPreset - response: \(String(describing: response), privacy: .public)")
+      }
+      return
+    }
+
+    // Rendering may be active, so send a MIDI SysEx to change the sound font and/or preset on the render thread.
+    if case let .external(bookmark) = location {
+      if let data = bookmark.bookmark {
+        log.info("loadPreset - sending load bookmark SysEx")
+        let sent = sendLoadBookmark(data: data, presetIndex: presetIndex)
+        log.info("loadPreset - sent: \(sent, privacy: .public)")
+      }
+    } else {
+      log.info("loadPreset - sending load file SysEx")
+      let sent = sendLoadURL(url: location.url, presetIndex: presetIndex)
+      log.info("loadPreset - sent: \(sent, privacy: .public)")
+    }
   }
 
   private func sendLoadBookmark(data: Data, presetIndex: Int) -> Bool {

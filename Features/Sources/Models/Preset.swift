@@ -17,6 +17,11 @@ public import Tagged
 nonisolated public struct Preset {
   public typealias ID = Tagged<Self, Int64>
 
+  /**
+   The unique ID for a preset. The value is supplied by SQLite due to the "INTEGER PRIMARY KEY AUTOINCREMENT" configuration
+   for the field. As such, it never repeats, even if a sound font is deleted and then added again. Therefore be careful about using
+   it as a saved key.
+   */
   public let id: ID
   public let index: Int
   public let bank: Int

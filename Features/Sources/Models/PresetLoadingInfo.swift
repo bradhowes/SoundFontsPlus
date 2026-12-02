@@ -21,6 +21,59 @@ nonisolated public struct PresetLoadingInfo {
 
 extension PresetLoadingInfo {
 
+  /**
+   Obtain the loading info for a given sound font and preset index.
+   NOTE: this is *only* used by the AUv3 component when it unpacks a fullState payload to set a preset.
+
+   - parameter soundFontId: the unique ID of the sound font to query for
+   - parameter soundFontName: the name of the sound font to query for
+   - parameter presetIndex: the index of the preset to query for in the named sound font
+   - returns: the optional `PresetLoadingInfo` for the preset
+   */
+  public static func `for`(soundFontName: String, presetIndex: Int) -> PresetLoadingInfo? {
+    withDatabaseReader {
+      try PresetLoadingInfo.query(for: soundFontName, presetIndex: presetIndex).fetchOne($0)
+    } ?? nil
+  }
+
+  /**
+   Obtain the loading info for a given preset ID.
+
+   - parameter id: the preset to query for
+   - returns: the optional `PresetLoadingInfo` for the preset
+   */
+  public static func `for`(id: Preset.ID) -> PresetLoadingInfo? {
+    withDatabaseReader {
+      try PresetLoadingInfo.query(for: id).fetchOne($0)
+    } ?? nil
+  }
+
+  static func query(
+    for soundFontId: SoundFont.ID,
+    presetIndex: Int
+  ) -> Select<Self.Columns.QueryValue, SoundFont, Preset> {
+    SoundFont
+      .where {
+        $0.id.eq(soundFontId)
+      }
+      .join(Preset.all) {
+        $1.index.eq(presetIndex) &&
+        $0.id.eq(soundFontId)
+      }
+      .select {
+        Columns(
+          soundFontId: $0.id,
+          presetId: $1.id,
+          presetIndex: $1.index,
+          kind: $0.kind,
+          location: $0.location,
+          presetName: $1.displayName,
+          originalSoundFontName: $0.originalName,
+          soundFontName: $0.displayName
+        )
+      }
+  }
+
   static func query(
     for originalSoundFontName: String,
     presetIndex: Int
@@ -28,6 +81,7 @@ extension PresetLoadingInfo {
     SoundFont
       .where {
         // NOTE: this column should match the one that is used when creating the index on SoundFont to lookup by name.
+        // Can we ensure that this is the case at compile time?
         $0.originalName.eq(originalSoundFontName)
       }
       .join(Preset.all) {
@@ -46,18 +100,6 @@ extension PresetLoadingInfo {
           soundFontName: $0.displayName
         )
       }
-  }
-
-  /**
-   Obtain the loading info for a given preset ID. Used when directing the app synth to begin using a preset.
-
-   - parameter id: the preset to query for
-   - returns: the optional `PresetLoadingInfo` for the preset
-   */
-  public static func `for`(id: Preset.ID) -> PresetLoadingInfo? {
-    withDatabaseReader {
-      try PresetLoadingInfo.query(for: id).fetchOne($0)
-    } ?? nil
   }
 
   static func query(for id: Preset.ID) -> Select<Self.Columns.QueryValue, Preset, SoundFont> {
@@ -80,20 +122,6 @@ extension PresetLoadingInfo {
           soundFontName: $1.displayName
         )
       }
-  }
-
-  /**
-   Obtain the loading info for a given sound font name and preset index. Used when directing the AUv3 synth to begin using the preset.
-
-   - parameter soundFontName: the name of the sound font to query for
-   - parameter presetIndex: the index of the preset to query for in the named sound font
-   - returns: the optional `PresetLoadingInfo` for the preset
-   */
-  public static func `for`(soundFontName: String, presetIndex: Int) -> PresetLoadingInfo? {
-    // NOTE: this is *only* used by the AUv3 component when it unpacks a fullState payload to set a preset.
-    withDatabaseReader {
-      try PresetLoadingInfo.query(for: soundFontName, presetIndex: presetIndex).fetchOne($0)
-    } ?? nil
   }
 }
 

@@ -10,11 +10,14 @@ public import Tagged
  Collection of attributes that define the active state of an SF2LibAU instance. There can be more than one instance of an SF2LibAU
  active at the same time in the same AUv3 host. The safest way to save and restore state is to rely on the values store in the
  `AUAudioUnit/fullState` attribute which would come from the AUv3 host when it loads a document.
+
+ All values held in `AUv3ActiveState` must be JSON encodable.
  */
 public struct AUv3ActiveState: Codable, Equatable {
 
   /// The name of the sound font that is currently active. This is the _original_ name of the sound font since the user can change
-  /// the display name at any time.
+  /// the display name at any time. This is only used as a backup to try and resolve a sound font when the original one with the
+  /// `soundFontId` value was removed from the database but later added back. Not perfect, but ok for now.
   public let soundFontName: String
   /// The index of the sound font preset that is currently active.
   public let presetIndex: Int
@@ -23,9 +26,13 @@ public struct AUv3ActiveState: Codable, Equatable {
 
   public let activePresetGain: Double
   public let activePresetPan: Double
+  /// The location of the handle between the fonts and presets lists
   public let fontsAndPresetsSplitPosition: Double
+  /// The location of the handle between the fonts and tags lists
   public let fontsAndTagsSplitPosition: Double
+  /// If true, prepend a 'star' to favorite names in the display
   public let starFavoriteNames: Bool
+  /// If true, show the tags list
   public let tagsListVisible: Bool
 
   public init(
