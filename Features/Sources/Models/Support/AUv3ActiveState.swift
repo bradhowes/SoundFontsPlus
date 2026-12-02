@@ -23,9 +23,6 @@ public struct AUv3ActiveState: Codable, Equatable {
   public let presetIndex: Int
   /// The name of the tag that is currently active.
   public let tagName: String
-
-  public let activePresetGain: Double
-  public let activePresetPan: Double
   /// The location of the handle between the fonts and presets lists
   public let fontsAndPresetsSplitPosition: Double
   /// The location of the handle between the fonts and tags lists
@@ -44,15 +41,11 @@ public struct AUv3ActiveState: Codable, Equatable {
     self.presetIndex = presetIndex
     self.tagName = tagName
 
-    @Shared(.auv3ActivePresetGain) var activePresetGain
-    @Shared(.auv3ActivePresetPan) var activePresetPan
     @Shared(.auv3FontsAndPresetsSplitPosition) var fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fontsAndTagsSplitPosition
     @Shared(.auv3StarFavoriteNames) var starFavoriteNames
     @Shared(.auv3TagsListVisible) var tagsListVisible
 
-    self.activePresetGain = activePresetGain
-    self.activePresetPan = activePresetPan
     self.fontsAndPresetsSplitPosition = fontsAndPresetsSplitPosition
     self.fontsAndTagsSplitPosition = fontsAndTagsSplitPosition
     self.starFavoriteNames = starFavoriteNames

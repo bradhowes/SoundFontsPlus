@@ -37,8 +37,6 @@ extension SharedKey where Self == InMemoryKey<Bool>.Default {
 // MARK: - InMemory Double settings (AUv3)
 
 extension SharedKey where Self == InMemoryKey<Double>.Default {
-  public static var auv3ActivePresetGain: Self { Self[.inMemory(.auv3ActivePresetGain), default: 1.0] }
-  public static var auv3ActivePresetPan: Self { Self[.inMemory(.auv3ActivePresetPan), default: 0.0] }
   public static var auv3FontsAndPresetsSplitPosition: Self { Self[.inMemory(.auv3FontsAndPresetsSplitPosition), default: 0.5] }
   public static var auv3FontsAndTagsSplitPosition: Self { Self[.inMemory(.auv3FontsAndTagsSplitPosition), default: 0.4] }
 }
@@ -52,8 +50,6 @@ extension SharedKey where Self == InMemoryKey<String>.Default {
 // MARK: Tags for AUv3 state elements
 
 extension String {
-  public static let auv3ActivePresetGain = "auv3ActivePresetGain"
-  public static let auv3ActivePresetPan = "auv3ActivePresetPan"
   public static let auv3FontsAndPresetsSplitPosition = "auv3FontsAndPresetsSplitPosition"
   public static let auv3FontsAndTagsSplitPosition = "auv3FontsAndTagsSplitPosition"
   public static let auv3ShowOnlyFavorites = "auv3ShowOnlyFavorites"

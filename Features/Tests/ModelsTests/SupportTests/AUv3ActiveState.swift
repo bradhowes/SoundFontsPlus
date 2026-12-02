@@ -19,20 +19,15 @@ import Testing
 struct AUv3ActiveStateTests {
 
   @Test(arguments: [
-    (1.0, 0.0, true, false, 0.5, 0.4),
-    (0.7, -0.2, false, true, 0.3, 0.5)
+    (true, false, 0.5, 0.4),
+    (false, true, 0.3, 0.5)
   ])
-  // swiftlint:disable:next function_parameter_count
   func construction(
-    _ gain: Double,
-    _ pan: Double,
     _ starFavoriteNames: Bool,
     _ tagsListVisible: Bool,
     _ fontsAndPresetsSplitPosition: Double,
     _ fontsAndTagsSplitPosition: Double
   ) throws {
-    @Shared(.auv3ActivePresetGain) var activePresetGain = gain
-    @Shared(.auv3ActivePresetPan) var activePresetPan = pan
     @Shared(.auv3FontsAndPresetsSplitPosition) var fapsp = fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fatsp = fontsAndTagsSplitPosition
     @Shared(.auv3StarFavoriteNames) var sfn = starFavoriteNames
@@ -43,8 +38,6 @@ struct AUv3ActiveStateTests {
     #expect(value.presetIndex == 1)
     #expect(value.tagName == "All")
 
-    #expect(value.activePresetGain == gain)
-    #expect(value.activePresetPan == pan)
     #expect(value.starFavoriteNames == starFavoriteNames)
     #expect(value.tagsListVisible == tagsListVisible)
 
@@ -53,20 +46,15 @@ struct AUv3ActiveStateTests {
   }
 
   @Test(arguments: [
-    (1.0, 0.0, true, false, 0.5, 0.4),
-    (0.7, -0.2, false, true, 0.3, 0.5)
+    (true, false, 0.5, 0.4),
+    (false, true, 0.3, 0.5)
   ])
-  // swiftlint:disable:next function_parameter_count
   func encodeDecode(
-    _ gain: Double,
-    _ pan: Double,
     _ starFavoriteNames: Bool,
     _ tagsListVisible: Bool,
     _ fontsAndPresetsSplitPosition: Double,
     _ fontsAndTagsSplitPosition: Double
   ) throws {
-    @Shared(.auv3ActivePresetGain) var activePresetGain = gain
-    @Shared(.auv3ActivePresetPan) var activePresetPan = pan
     @Shared(.auv3FontsAndPresetsSplitPosition) var fapsp = fontsAndPresetsSplitPosition
     @Shared(.auv3FontsAndTagsSplitPosition) var fatsp = fontsAndTagsSplitPosition
     @Shared(.auv3StarFavoriteNames) var sfn = starFavoriteNames
@@ -80,8 +68,6 @@ struct AUv3ActiveStateTests {
     #expect(decoded.presetIndex == 1)
     #expect(decoded.tagName == "All")
 
-    #expect(decoded.activePresetGain == gain)
-    #expect(decoded.activePresetPan == pan)
     #expect(decoded.starFavoriteNames == starFavoriteNames)
     #expect(decoded.tagsListVisible == tagsListVisible)
 
