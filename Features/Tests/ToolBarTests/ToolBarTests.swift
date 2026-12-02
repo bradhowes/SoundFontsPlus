@@ -566,6 +566,30 @@ struct ToolBarTests {
     await store.finish()
   }
 
+  @Test(arguments: [false, true])
+  func auv3TagsVisibilityButtonTapped(_ tagsListVisible: Bool) async throws {
+    @Shared(.isAUv3) var isAUv3 = true
+    @Shared(.auv3TagsListVisible) var auv3Tlv = tagsListVisible
+    @Shared(.tagsListVisible) var appTlv = tagsListVisible
+
+    let store = try await store(tagsListVisible: tagsListVisible)
+    #expect(store.state.isAUv3)
+    #expect(store.state.tagsListVisible == tagsListVisible)
+
+    await store.send(.tagsListVisibilityButtonTapped) {
+      $0.tagsListVisibleToggle()
+    }
+    await store.receive(\.delegate.tagsListVisibilityChanged, !tagsListVisible)
+
+    // Only the in-memory AUv3 setting changes; the UserDefaults setting used by the app is untouched.
+    #expect(auv3Tlv == !tagsListVisible)
+    #expect(appTlv == tagsListVisible)
+
+    await store.send(.deinitialize)
+    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.finish()
+  }
+
   @Test
   func previewWithFixedKeyboard() async throws {
     withDependencies {

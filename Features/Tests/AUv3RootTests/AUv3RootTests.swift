@@ -32,6 +32,8 @@ import ToolBar
 @MainActor
 struct AUv3RootTests {
 
+  // Normally set by `AUv3Root.make(audioUnit:)`
+  @Shared(.isAUv3) var isAUv3 = true
   @Shared(.auv3FontsAndPresetsSplitPosition) var fontsAndPresetsSplitPosition
   @Shared(.auv3FontsAndTagsSplitPosition) var fontsAndTagsSplitPosition
   @Shared(.auv3TagsListVisible) var tagsListVisible = false

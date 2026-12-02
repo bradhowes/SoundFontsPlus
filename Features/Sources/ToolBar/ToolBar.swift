@@ -72,6 +72,10 @@ public struct ToolBar {
     public var helpInfoRestoration: HelpInfoRestoration?
     @ObservationStateIgnored
     public let isAUv3: Bool
+    /// Visibility of the tags list. Bound in `init` to `.auv3TagsListVisible` when running as an AUv3 component so that
+    /// each instance has its own value, otherwise to the `UserDefaults`-backed `.tagsListVisible`.
+    @ObservationStateIgnored
+    @Shared public var tagsListVisible: Bool
     @ObservationStateIgnored
     @Shared(.starFavoriteNames) public var starFavoriteNames
     public var showingPresetSymbol: Bool { starFavoriteNames && isFavorite && temporaryStatus == nil }
@@ -110,6 +114,7 @@ public struct ToolBar {
 
       @Shared(.isAUv3) var isAUv3
       self.isAUv3 = isAUv3
+      self._tagsListVisible = isAUv3 ? Shared(.auv3TagsListVisible) : Shared(.tagsListVisible)
 
       if let effectsPanelVisible {
         self.$effectsPanelVisible.withLock { $0 = effectsPanelVisible }
@@ -120,34 +125,12 @@ public struct ToolBar {
       }
     }
 
-    public var tagsListVisible: Bool {
-      if isAUv3 {
-        @Shared(.auv3TagsListVisible) var auv3TagsListVisible
-        return auv3TagsListVisible
-      } else {
-        @Shared(.tagsListVisible) var appTagsListVisible
-        return appTagsListVisible
-      }
-    }
-
     public func setTagsListVisible(_ value: Bool) {
-      if isAUv3 {
-        @Shared(.auv3TagsListVisible) var auv3TagsListVisible
-        $auv3TagsListVisible.withLock { $0 = value }
-      } else {
-        @Shared(.tagsListVisible) var appTagsListVisible
-        $appTagsListVisible.withLock { $0 = value }
-      }
+      $tagsListVisible.withLock { $0 = value }
     }
 
     public func tagsListVisibleToggle() {
-      if isAUv3 {
-        @Shared(.auv3TagsListVisible) var auv3TagsListVisible
-        $auv3TagsListVisible.withLock { $0.toggle() }
-      } else {
-        @Shared(.tagsListVisible) var appTagsListVisible
-        $appTagsListVisible.withLock { $0.toggle() }
-      }
+      $tagsListVisible.withLock { $0.toggle() }
     }
   }
 

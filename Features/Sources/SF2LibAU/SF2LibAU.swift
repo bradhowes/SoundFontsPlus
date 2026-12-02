@@ -255,6 +255,17 @@ extension SF2LibAU {
     return state
   }
 
+  /**
+   Replace the active state without loading anything. Used to record changes that do not affect rendering, such as the
+   layout of the AUv3 UI, so that they are included the next time the host fetches `fullState`.
+
+   - parameter activeState: the new active state to report
+   */
+  public func updateActiveState(_ activeState: AUv3ActiveState) {
+    log.info("updateActiveState - \(activeState, privacy: .public)")
+    self.auv3ActiveState = activeState
+  }
+
   private func applyFullState(_ newValue: [String: Any]?) {
     log.info("applyFullState BEGIN")
 

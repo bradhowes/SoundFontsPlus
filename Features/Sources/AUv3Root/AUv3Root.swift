@@ -30,9 +30,13 @@ public struct AUv3Root {
   @Reducer
   @frozen
   public enum Destination {
+    /// Panel that shows the preset editor.
     case presetEditor(PresetEditor)
+    /// Panel that edits the settings for the app.
     case settings(Settings)
+    /// Panel that shows the soundfont metadata editor.
     case soundFontEditor(SoundFontEditor)
+    /// Panel that shows the tags editor
     case tagsEditor(TagsEditor)
   }
 
@@ -73,11 +77,6 @@ public struct AUv3Root {
       self.tagsList = tagsList ?? .init()
       self.toolBar = toolBar ?? .init()
 
-      for key in ProcessInfo.processInfo.environment.keys {
-        let value = ProcessInfo.processInfo.environment[key] ?? "???"
-        log.info("State.init - \(key, privacy: .public): \(value, privacy: .public)")
-      }
-
       log.info("State.init END")
     }
 
@@ -117,7 +116,6 @@ public struct AUv3Root {
 
   public init() {}
 
-  @Dependency(\.continuousClock) private var clock
   @Dependency(\.fileManager) private var fileManager
 
   @Shared(.auv3FontsAndPresetsSplitPosition) private var auv3FontsAndPresetsSplitPosition
@@ -185,18 +183,30 @@ extension AUv3Root {
    of any other AUv3 instance running in the same process. The returned store is scoped to the `AUv3Root` domain. It
    holds a strong reference to the core of the wrapper store, so the wrapper does not need to be retained separately.
 
+   The store is also created with its own `InMemoryStorage` so that `.inMemory` shared keys such as
+   `auv3FontsAndPresetsSplitPosition`, `auv3FontsAndTagsSplitPosition`, and `auv3TagsListVisible` hold values that are
+   unique to this instance. The store captures the dependencies in effect when it is created, so every reducer, effect,
+   and state initializer within it resolves `.inMemory` keys against this storage.
+
    - returns: new `AppRoot` store ready to use in ``AUv3RootView``
    */
   @MainActor
   public static func make(audioUnit: SF2LibAU) -> StoreOf<AUv3Root> {
     log.info("make BEGIN")
-    let instanceStore = StoreOf<AUv3Instance>(initialState: .init(root: AUv3Root.State(audioUnit: audioUnit))) {
-      AUv3Instance()
+    return withDependencies {
+      $0.defaultInMemoryStorage = InMemoryStorage()
+    } operation: {
+      @Shared(.isAUv3) var isAUv3
+      $isAUv3.withLock { $0 = true }
+
+      let instanceStore = StoreOf<AUv3Instance>(initialState: .init(root: AUv3Root.State(audioUnit: audioUnit))) {
+        AUv3Instance()
+      }
+      guard let store = instanceStore.scope(\.root, action: \.root) else {
+        fatalError("make - unexpected nil AUv3Root state")
+      }
+      return store
     }
-    guard let store = instanceStore.scope(\.root, action: \.root) else {
-      fatalError("make - unexpected nil AUv3Root state")
-    }
-    return store
   }
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
@@ -265,14 +275,14 @@ extension AUv3Root {
       .send(.toolBar(.activePresetIdChanged(presetLoadingInfo.presetId)))
     ]
 
-    log.info("fullStateChanged - fontsAndTagsSplit.position: \(activeState.fontsAndTagsSplitPosition, privacy: .public)")
     state.fontsAndTagsSplit.position = activeState.fontsAndTagsSplitPosition
-    log.info("fullStateChanged - fontsAndPresetsSplit.position: \(activeState.fontsAndPresetsSplitPosition, privacy: .public)")
+    $auv3FontsAndTagsSplitPosition.withLock { $0 = activeState.fontsAndTagsSplitPosition }
+
     state.fontsAndPresetsSplit.position = activeState.fontsAndPresetsSplitPosition
+    $auv3FontsAndPresetsSplitPosition.withLock { $0 = activeState.fontsAndPresetsSplitPosition }
 
     if auv3TagsListVisible != activeState.tagsListVisible {
       $auv3TagsListVisible.withLock { $0 = activeState.tagsListVisible }
-      log.info("fullStateChanged - setting tagsListVisible: \(activeState.tagsListVisible, privacy: .public)")
       let panes: SplitViewVisiblePanes = activeState.tagsListVisible ? .both : .primary
       effects.append(.run { send in
         await send(.fontsAndTagsSplit(.updatePanesVisibility(panes)))
@@ -351,6 +361,7 @@ extension AUv3Root {
       if position != auv3FontsAndPresetsSplitPosition {
         log.info("processFontsAndPresetsSplitAction - position: \(position, privacy: .public)")
         $auv3FontsAndPresetsSplitPosition.withLock { $0 = position }
+        refreshLayoutState(state)
       }
     }
     return .none
@@ -366,6 +377,7 @@ extension AUv3Root {
         $auv3FontsAndTagsSplitPosition.withLock { $0 = position }
         log.info("processFontsAndTagsSplitAction - position: \(position, privacy: .public)")
       }
+      refreshLayoutState(state)
     }
     return .none
   }
@@ -389,6 +401,7 @@ extension AUv3Root {
 
     case .tagsListVisibilityChanged(let visible):
       $auv3TagsListVisible.withLock { $0 = visible }
+      refreshLayoutState(state)
       let panes: SplitViewVisiblePanes = visible ? .both : .primary
       return .send(.fontsAndTagsSplit(.updatePanesVisibility(panes)))
 
@@ -397,21 +410,40 @@ extension AUv3Root {
     }
   }
 
-  private func refreshFullState(_ state: State) {
-    log.info("refreshFullState BEGIN")
+  private func makeActiveState(_ state: State) -> AUv3ActiveState? {
     guard
       let presetId = state.presetsList.activePresetId,
       let preset = Preset.with(id: presetId)
     else {
-      log.info("refreshFullState END - no active preset")
-      return
+      return nil
     }
 
-    let newActiveState: AUv3ActiveState = .init(
+    return .init(
       soundFontName: preset.soundFontName,
       presetIndex: preset.index,
       tagName: state.tagsList.activeTagName ?? "",
     )
+  }
+
+  /**
+   Record a change in the UI layout attributes held in `AUv3ActiveState` so that the host saves them with the next preset.
+   Unlike `refreshFullState`, this does not set `fullState` and so does not reload the active preset.
+   */
+  private func refreshLayoutState(_ state: State) {
+    guard let newActiveState = makeActiveState(state),
+          newActiveState != state.audioUnit.auv3ActiveState else {
+      return
+    }
+    state.audioUnit.updateActiveState(newActiveState)
+  }
+
+  private func refreshFullState(_ state: State) {
+    log.info("refreshFullState BEGIN")
+    guard let newActiveState = makeActiveState(state) else {
+      log.info("refreshFullState END - no active preset")
+      return
+    }
+
     guard newActiveState != state.audioUnit.auv3ActiveState else {
       log.info("refreshFullState END - unchanged")
       return
@@ -434,25 +466,6 @@ extension AUv3Root {
   }
 
   public static var playNoteDurationMilliseconds: Duration { Synth.playNoteDurationMilliseconds }
-
-  private func sendNoteOnOffSequence(_ state: State) -> Effect<Action> {
-    @Shared(.playSoundOnPresetChange) var playSoundOnPresetChange
-    log.debug("sendNoteOnOffSequence BEGIN - \(playSoundOnPresetChange, privacy: .public) ")
-
-    guard playSoundOnPresetChange else {
-      log.debug("sendNoteOnOffSequence END - !playSoundOnPresetChange")
-      return .none
-    }
-
-    let audioUnit = state.audioUnit
-    return .run(priority: .utility, name: "playNote") { [audioUnit, clock] _ in
-      log.debug("sending note on")
-      _ = audioUnit.sendMIDI(bytes: [0x90, 60, 127])
-      try? await clock.sleep(for: Self.playNoteDurationMilliseconds)
-      log.debug("sending note off")
-      _ = audioUnit.sendMIDI(bytes: [0x80, 60, 127])
-    }.cancellable(id: CancelId.auv3RootPlayNote, cancelInFlight: true)
-  }
 
   private func showSoundFontEditor(_ state: inout State, soundFont: SoundFont) -> Effect<Action> {
     state.destination = .soundFontEditor(SoundFontEditor.State(soundFont: soundFont))
