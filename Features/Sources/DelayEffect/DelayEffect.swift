@@ -373,11 +373,11 @@ extension DelayEffectView {
     installApplicationFont()
 
     var theme = Theme()
-    theme.font = .effectsControl
-    theme.controlTrackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
-    theme.controlValueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
-    theme.toggleOnIndicatorSystemName = .effectsToggleOnButtonImageName
-    theme.toggleOffIndicatorSystemName = .effectsToggleOffButtonImageName
+    theme.fonts.value = .effectsControl
+    theme.knob.trackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
+    theme.knob.valueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
+    theme.toggle.onIndicatorSystemName = .effectsToggleOnButtonImageName
+    theme.toggle.offIndicatorSystemName = .effectsToggleOffButtonImageName
 
     let store = Store(initialState: .init()) { DelayEffect() }
 
@@ -387,7 +387,7 @@ extension DelayEffectView {
           .environment(\.auv3ControlsTheme, theme)
       }
       .padding()
-      .border(theme.controlBackgroundColor, width: 1)
+      .border(theme.colors.controlBackground, width: 1)
       Button("Preset 1") {
         store.send(.activePresetIdChanged(1))
       }

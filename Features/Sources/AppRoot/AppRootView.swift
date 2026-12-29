@@ -50,16 +50,16 @@ public struct AppRootView: View {
   }
 
   private var theme: AUv3Controls.Theme {
-    var theme = Theme(colorScheme: colorScheme)
-    theme.controlForegroundColor = .mainAccentColor
-    theme.textColor = colorScheme == .dark
+    var theme = Theme()
+    theme.colors.controlForeground = .mainAccentColor
+    theme.colors.text = colorScheme == .dark
     ? .mainAccentColor.mix(with: .black, by: 0.2)
     : .mainAccentColor.mix(with: .white, by: 0.2)
-    theme.controlTrackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
-    theme.controlValueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
-    theme.toggleOnIndicatorSystemName = .effectsToggleOnButtonImageName
-    theme.toggleOffIndicatorSystemName = .effectsToggleOffButtonImageName
-    theme.font = .effectsControl
+    theme.knob.trackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
+    theme.knob.valueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
+    theme.toggle.onIndicatorSystemName = .effectsToggleOnButtonImageName
+    theme.toggle.offIndicatorSystemName = .effectsToggleOffButtonImageName
+    theme.fonts.value = .effectsControl
     return theme
   }
 

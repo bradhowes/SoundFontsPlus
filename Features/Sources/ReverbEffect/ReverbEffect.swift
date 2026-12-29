@@ -286,7 +286,8 @@ public struct ReverbEffectView: View {
             ForEach(AVAudioUnitReverbPreset.allCases, id: \.self) { room in
               Text(room.name)
                 .tag(room)
-                .font(theme.font)
+                .font(theme.fonts.value)
+                .fontWeight(theme.fonts.valueWeight)
                 // .foregroundStyle(theme.controlForegroundColor)
                 .fixedSize()
             }
@@ -299,8 +300,8 @@ public struct ReverbEffectView: View {
           .frame(width: pickerWidth)
 #endif
           Text("Environment")
-            .foregroundStyle(theme.controlForegroundColor)
-            .font(theme.font)
+            .foregroundStyle(theme.colors.controlForeground)
+            .font(theme.fonts.label)
         }
         KnobView(store: store.scope(state: \.wetDryMix, action: \.wetDryMix))
           .helpInfoViewTag(.reverbAmount)
@@ -339,11 +340,11 @@ extension ReverbEffectView {
     installApplicationFont()
 
     var theme = Theme()
-    theme.font = .effectsControl
-    theme.controlTrackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
-    theme.controlValueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
-    theme.toggleOnIndicatorSystemName = .effectsToggleOnButtonImageName
-    theme.toggleOffIndicatorSystemName = .effectsToggleOffButtonImageName
+    theme.fonts.value = .effectsControl
+    theme.knob.trackStrokeStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
+    theme.knob.valueStrokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round)
+    theme.toggle.onIndicatorSystemName = .effectsToggleOnButtonImageName
+    theme.toggle.offIndicatorSystemName = .effectsToggleOffButtonImageName
 
     let store = Store(initialState: .init()) { ReverbEffect() }
 
@@ -353,7 +354,7 @@ extension ReverbEffectView {
           .environment(\.auv3ControlsTheme, theme)
       }
       .padding()
-      .border(theme.controlBackgroundColor, width: 1)
+      .border(theme.colors.controlBackground, width: 1)
       Button("Preset 1") {
         store.send(.activePresetIdChanged(1))
       }

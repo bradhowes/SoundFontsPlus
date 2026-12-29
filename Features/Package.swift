@@ -19,7 +19,7 @@ extension Package.Dependency {
   static var sf2Lib: PackageDescription.Package.Dependency {
     useLocalSF2Lib ?
       .package(name: "SF2Lib", path: myLocal("SF2Lib")) :
-      .package(url: myRepo("SF2Lib"), from : "12.1.0")
+      .package(url: myRepo("SF2Lib"), from : "12.2.0")
   }
 
   static var helpInfoSpotlightOverlay: PackageDescription.Package.Dependency {
@@ -62,7 +62,7 @@ let package = Package(
   ],
 
   dependencies: [
-    .package(url: myRepo("AUv3Controls"), from: "1.1.3"),
+    .package(url: myRepo("AUv3Controls"), from: "1.7.2"),
     .package(url: myRepo("brh-splitview"), from: "1.1.2"),
     //
     .helpInfoSpotlightOverlay,
