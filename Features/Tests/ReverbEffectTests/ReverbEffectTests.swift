@@ -13,6 +13,7 @@ import TestSupport
 @testable import ReverbEffect
 
 @Suite(
+  .serialized,
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase(seeder: addReverbConfigs)
     $0.continuousClock = TestClock()
@@ -25,10 +26,11 @@ import TestSupport
 struct ReverbEffectTests {
   @Shared(.reverbLockEnabled) var reverbLockEnabled = false
 
+  fileprivate let theme = Theme()
   fileprivate let device = MockReverbDevice()
 
   fileprivate func store() -> TestStoreOf<ReverbEffect> {
-    TestStoreOf<ReverbEffect>(initialState: .init(activePresetId: nil)) {
+    TestStoreOf<ReverbEffect>(initialState: .init()) {
       ReverbEffect()
     } withDependencies: {
       $0.reverbDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
@@ -140,7 +142,10 @@ struct ReverbEffectTests {
     try await initialized { store in
 
       await store.send(.wetDryMix(.setValue(40)))
-      await store.receive(\.wetDryMix) { $0.wetDryMix.title.formattedValue = "40" }
+      await store.receive(\.wetDryMix) {
+        $0.wetDryMix.title.formattedValue = "40"
+        $0.wetDryMix.title.value = 40.0
+      }
       await store.receive(\.wetDryMix.track.valueChanged, 40.0) {
         $0.config.wetDryMix = 40.0
         $0.wetDryMix.track.norm = 0.4
@@ -164,8 +169,8 @@ struct ReverbEffectTests {
         $0.dirty = false
       }
 
-      await testClock.advance(by: .milliseconds(KnobConfig.default.showValueMilliseconds))
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = nil }
+      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
+      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
     }
 
     #expect(await device.getTimesChanged() == 3)
@@ -228,6 +233,7 @@ struct ReverbEffectTests {
     try await initialized { store in
 
       #expect(store.state.config.id == 1)
+      #expect(store.state.dirty == false)
 
       await store.send(\.activePresetIdChanged, 2) {
         $0.activePresetId = .init(2)
@@ -240,13 +246,13 @@ struct ReverbEffectTests {
         $0.config.id = 2
       }
 
+      #expect(store.state.dirty == false)
+
       await store.receive(\.enabled.setValue, true)
-      await store.receive(\.wetDryMix.setValue, 81.0) {
-        $0.config.wetDryMix = 50.0
-        $0.dirty = true
-      }
+      await store.receive(\.wetDryMix.setValue, 81.0)
       await store.receive(\.wetDryMix.title.valueChanged, 81.0) {
         $0.wetDryMix.title.formattedValue = "81"
+        $0.wetDryMix.title.value = 81.0
       }
       await store.receive(\.wetDryMix.track.valueChanged, 81.0) {
         $0.config.wetDryMix = 81.0
@@ -255,18 +261,16 @@ struct ReverbEffectTests {
       }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
-      await store.receive(\.updateDebounced)
+      // await store.receive(\.updateDebounced)
 
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced) {
-        $0.dirty = false
-      }
+      // await store.receive(\.saveDebounced)
 
-      await testClock.advance(by: .milliseconds(KnobConfig.default.showValueMilliseconds))
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = nil }
+      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
+      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
     }
 
-    #expect(await device.getTimesChanged() == 4)
+    #expect(await device.getTimesChanged() == 3)
   }
 
   @Test

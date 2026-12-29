@@ -12,6 +12,7 @@ import TestSupport
 @testable import DelayEffect
 
 @Suite(
+  .serialized,
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase(seeder: addDelayConfigs)
     $0.continuousClock = TestClock()
@@ -24,10 +25,11 @@ import TestSupport
 struct DelayEffectTests {
   @Shared(.delayLockEnabled) var delayLockEnabled = false
 
+  fileprivate let theme = Theme()
   fileprivate let device = MockDelayDevice()
 
   func store() -> TestStoreOf<DelayEffect> {
-    TestStoreOf<DelayEffect>(initialState: .init(activePresetId: nil)) {
+    TestStoreOf<DelayEffect>(initialState: .init()) {
       DelayEffect()
     } withDependencies: {
       $0.delayDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
@@ -42,26 +44,20 @@ struct DelayEffectTests {
     }
     await store.receive(\.enabled.setValue, true) { $0.enabled.isOn = true }
     await store.receive(\.time.setValueSilently, 0.5)
-    await store.receive(\.feedback.setValueSilently, 80.0) {
-      $0.config.feedback = 25.0
-      $0.dirty = true
-    }
-    await store.receive(\.cutoff.setValueSilently, 8000.0) { $0.config.cutoff = 12000.0 }
+    await store.receive(\.feedback.setValueSilently, 80.0)
+    await store.receive(\.cutoff.setValueSilently, 8000.0)
     await store.receive(\.wetDryMix.setValueSilently, 50.0)
-
     await store.receive(\.time.track.valueChanged, 0.5)
     await store.receive(\.feedback.track.valueChanged, 80.0) {
       $0.config.feedback = 80.0
       $0.feedback.track.norm = 0.9
     }
     await store.receive(\.cutoff.track.valueChanged, 8000.0) {
-      $0.config.cutoff = 7999.999999999999
+      $0.config.cutoff = 8000.0
       $0.cutoff.track.norm = 0.6625027172679943
     }
     await store.receive(\.wetDryMix.track.valueChanged, 50.0)
-
     try await closure(store)
-
     if store.state.dirty {
       await store.send(.deinitialize) { $0.dirty = false }
     } else {
@@ -126,7 +122,10 @@ struct DelayEffectTests {
     try await initialized { store in
 
       await store.send(.wetDryMix(.setValue(40)))
-      await store.receive(\.wetDryMix) { $0.wetDryMix.title.formattedValue = "40" }
+      await store.receive(\.wetDryMix) {
+        $0.wetDryMix.title.formattedValue = "40"
+        $0.wetDryMix.title.value = 40.0
+      }
       await store.receive(\.wetDryMix.track.valueChanged, 40.0) {
         $0.config.wetDryMix = 40.0
         $0.wetDryMix.track.norm = 0.4
@@ -152,9 +151,9 @@ struct DelayEffectTests {
         $0.dirty = false
       }
 
-      await testClock.advance(by: .milliseconds(KnobConfig.default.showValueMilliseconds))
+      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
 
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = nil }
+      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
     }
 
     #expect(await device.getTimesChanged() == 3)
@@ -212,34 +211,75 @@ struct DelayEffectTests {
     #expect(await device.getTimesChanged() == 1)
   }
 
-//  @Test
-//  func presetIdChangeAffectsDelayConfig() async throws {
-//
-//    try await initialized { store in
-//
-//      await store.withExhaustivity(.off) {
-//        await store.send(\.activePresetIdChanged, 2)
-//        await store.receive(\.applyConfigForPreset, 2)
-//        await store.send(\.activePresetIdChanged, 1)
-//
-//        await store.receive(\.applyConfigForPreset, 2) {
-//          $0.activePresetId = 2
-//          $0.config =  .init(
-//            id: 2,
-//            time: 1.0,
-//            feedback: -70,
-//            cutoff: 12000.0,
-//            wetDryMix: 100.0,
-//            enabled: true,
-//            presetId: 2
-//          )
-//          $0.dirty = true
-//        }
-//
+  @Test
+  func presetIdChanged() async throws {
+    @Dependency(\.continuousClock) var clock
+    let testClock = clock as! TestClock<Duration>
+    @Dependency(\.debounceDurations) var debounceDurations
+
+    try await initialized { store in
+
+      #expect(store.state.config.id == 1)
+      #expect(store.state.dirty == false)
+
+      await store.send(\.activePresetIdChanged, 2) {
+        $0.activePresetId = .init(2)
+        $0.config =  .init(
+          time: 1.0,
+          feedback: -70,
+          cutoff: 12000.0,
+          wetDryMix: 100.0,
+          enabled: true,
+          presetId: 2
+        )
+        $0.config.id = 2
+      }
+
+      #expect(store.state.dirty == false)
+      await store.receive(\.enabled.setValue, true)
+      await store.receive(\.time.setValue, 1.0)
+      await store.receive(\.feedback.setValue, -70.0)
+      await store.receive(\.cutoff.setValue, 12000.0)
+      await store.receive(\.wetDryMix.setValue, 100.0)
+      await store.receive(\.time.title.valueChanged, 1.0) {
+        $0.time.title.formattedValue = "1"
+        $0.time.title.value = 1.0
+      }
+      await store.receive(\.time.track.valueChanged, 1.0) { $0.time.track.norm = 0.7403626894942439 }
+      await store.receive(\.feedback.title.valueChanged, -70.0) {
+        $0.feedback.title.formattedValue = "-70"
+        $0.feedback.title.value = -70.0
+      }
+      await store.receive(\.feedback.track.valueChanged, -70.0) { $0.feedback.track.norm = 0.15 }
+      await store.receive(\.cutoff.title.valueChanged, 12000.0) {
+        $0.cutoff.title.formattedValue = "12 000"
+        $0.cutoff.title.value = 12000.0
+      }
+      await store.receive(\.cutoff.track.valueChanged, 12000.0) { $0.cutoff.track.norm = 0.806057750360537 }
+      await store.receive(\.wetDryMix.title.valueChanged, 100.0) {
+        $0.wetDryMix.title.formattedValue = "100"
+        $0.wetDryMix.title.value = 100.0
+      }
+      await store.receive(\.wetDryMix.track.valueChanged, 100.0) { $0.wetDryMix.track.norm = 1.0 }
+
+      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      // await store.receive(\.updateDebounced)
+
+      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+//      await store.receive(\.saveDebounced) {
+//        $0.dirty = false
 //      }
-//    }
-//    #expect(await device.getTimesChanged() == 5)
-//  }
+
+      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
+
+      await store.receive(\.time.title.valueDisplayTimerFired) { $0.time.title.formattedValue = "" }
+      await store.receive(\.feedback.title.valueDisplayTimerFired) { $0.feedback.title.formattedValue = "" }
+      await store.receive(\.cutoff.title.valueDisplayTimerFired) { $0.cutoff.title.formattedValue = "" }
+      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
+    }
+
+    #expect(await device.getTimesChanged() == 3)
+  }
 
   @Test
   func preview1() throws {

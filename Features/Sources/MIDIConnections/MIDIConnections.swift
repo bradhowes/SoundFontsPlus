@@ -142,7 +142,13 @@ extension MIDIConnections {
         state.rows[index].connected = false
         midi.disconnect(from: id)
       } else {
-        state.rows[index].connected = midi.connect(to: id, unchecked: true)
+        do {
+          try midi.connect(to: id, unchecked: true)
+          state.rows[index].connected = true
+        } catch {
+          log.error("toggleConnected - failed to connect to \(id): \(String(describing: error), privacy: .public)")
+          state.rows[index].connected = false
+        }
       }
     }
     return .none

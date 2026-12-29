@@ -23,7 +23,12 @@ public struct DelayEffect {
     public var feedback: KnobFeature.State
     public var cutoff: KnobFeature.State
     public var wetDryMix: KnobFeature.State
-    public var dirty: Bool
+    public var dirty: Bool {
+      didSet {
+        let value = self.dirty
+        log.debug("dirty was changed \(value)")
+      }
+    }
 
     public init(
       presetId: Preset.ID = DelayEffect.unsetPresetId,
@@ -109,15 +114,19 @@ public struct DelayEffect {
       return switch action {
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .applyConfigForPreset(let presetId): applyConfigForPreset(&state, presetId: presetId)
-      case .cutoff: updateAndSave(&state, path: \.cutoff, value: state.cutoff.value)
+      case .cutoff(.track(.valueChanged(let value))): updateAndSave(&state, path: \.cutoff, value: value)
+      case .cutoff: .none
       case .deinitialize: deinitialize(&state)
       case .enabled: updateAndSave(&state, path: \.enabled, value: state.enabled.isOn)
-      case .feedback: updateAndSave(&state, path: \.feedback, value: state.feedback.value)
+      case .feedback(.track(.valueChanged(let value))): updateAndSave(&state, path: \.feedback, value: value)
+      case .feedback: .none
       case .locked: updateLocked(&state)
       case .saveDebounced: saveDebounced(&state)
-      case .time: updateAndSave(&state, path: \.time, value: state.time.value)
+      case .time(.track(.valueChanged(let value))): updateAndSave(&state, path: \.time, value: value)
+      case .time: .none
       case .updateDebounced: updateDebounced(&state)
-      case .wetDryMix: updateAndSave(&state, path: \.wetDryMix, value: state.wetDryMix.value)
+      case .wetDryMix(.track(.valueChanged(let value))): updateAndSave(&state, path: \.wetDryMix, value: value)
+      case .wetDryMix: .none
       }
     }
   }
@@ -158,12 +167,9 @@ extension DelayEffect {
     // we could lose changes made by the user. We do allow cancelling the `applyConfigForPreset` since we only care about the last
     // call.
     return .concatenate(
-      .run { [toSave = state.config] _ in
-        DelayConfig.save(config: toSave)
-      },
-      .run { send in
-        await send(.applyConfigForPreset(presetId))
-      }.cancellable(id: CancelId.delayEffectApplyConfigForPreset, cancelInFlight: true)
+      .run { [toSave = state.config] _ in DelayConfig.save(config: toSave) },
+      .run { send in await send(.applyConfigForPreset(presetId)) }
+        .cancellable(id: CancelId.delayEffectApplyConfigForPreset, cancelInFlight: true)
     )
   }
 
@@ -176,14 +182,7 @@ extension DelayEffect {
 
     state.dirty = false
 
-    let changed: Bool = (
-      now.enabled != new.enabled ||
-      now.time != new.time ||
-      now.feedback != new.feedback ||
-      now.cutoff != new.cutoff ||
-      now.wetDryMix != new.wetDryMix
-    )
-
+    let changed = now != new
     if changed {
       state.config = new
       delayDevice.setConfig(new)
@@ -222,13 +221,11 @@ extension DelayEffect {
     let debounceDurations = self.debounceDurations
     return .merge(
       .run { [clock] send in
-        defer { log.info("delayEffectUpdateDebouncer exit") }
         try await clock.sleep(for: debounceDurations.effectsDisplayUpdates)
         if Task.isCancelled { return }
         await send(.updateDebounced)
       }.cancellable(id: CancelId.delayEffectUpdateDebouncer, cancelInFlight: true),
       .run(priority: .utility) { [clock] send in
-        defer { log.info("delayEffectSaveDebouncer exit") }
         try await clock.sleep(for: debounceDurations.effectsConfigurationSaves)
         if Task.isCancelled { return }
         await send(.saveDebounced)
@@ -238,14 +235,12 @@ extension DelayEffect {
 
   @discardableResult
   private func saveDebounced(_ state: inout State) -> Effect<Action> {
-    log.info("saveDebounced BEGIN")
     state.dirty = false
     if let presetId = state.activePresetId,
        state.config.presetId == presetId,
        let found = DelayConfig.save(config: state.config) {
       state.config = .init(found)
     }
-    log.info("saveDebounced END")
     return .none
   }
 
@@ -286,9 +281,7 @@ extension DelayEffect {
   }
 
   private func updateDebounced(_ state: inout State) -> Effect<Action> {
-    log.info("updateDebounced BEGIN")
     delayDevice.setConfig(state.config)
-    log.info("updateDebounced END")
     return .none
   }
 

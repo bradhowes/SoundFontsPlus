@@ -21,7 +21,12 @@ public struct ReverbEffect {
     public var enabled: ToggleFeature.State
     public var locked: ToggleFeature.State
     public var wetDryMix: KnobFeature.State
-    public var dirty: Bool
+    public var dirty: Bool {
+      didSet {
+        let value = self.dirty
+        log.debug("dirty was changed - \(value)")
+      }
+    }
 
     public init(
       presetId: Preset.ID = ReverbEffect.unsetPresetId,
@@ -35,7 +40,7 @@ public struct ReverbEffect {
 
       self.config = config
       self.locked = .init(isOn: locked, displayName: "Lock")
-      self.enabled = .init(isOn: false, displayName: "On")
+      self.enabled = .init(isOn: config.enabled, displayName: "On")
       self.wetDryMix = .init(
         value: config.wetDryMix,
         displayName: "Amount",
@@ -87,14 +92,14 @@ public struct ReverbEffect {
       case .roomPresetChanged(let value): updateAndSave(&state, path: \.roomPreset, value: value)
       case .saveDebounced: saveDebounced(&state)
       case .updateDebounced: updateDebounced(&state)
-      case .wetDryMix: updateAndSave(&state, path: \.wetDryMix, value: state.wetDryMix.value)
+      case .wetDryMix(.track(.valueChanged(let value))): updateAndSave(&state, path: \.wetDryMix, value: value)
+      case .wetDryMix: .none
       }
     }
   }
 
   private enum CancelId: String, CaseIterable {
     case reverbEffectApplyConfigForPreset
-    case reverbEffectMonitorActivePresetId
     case reverbEffectSaveDebouncer
     case reverbEffectUpdateDebouncer
   }
@@ -142,12 +147,7 @@ extension ReverbEffect {
 
     state.dirty = false
 
-    let changed: Bool = (
-      now.enabled != new.enabled ||
-      now.roomPreset != new.roomPreset ||
-      now.wetDryMix != new.wetDryMix
-    )
-
+    let changed = now != new
     if changed {
       state.config = new
       reverbDevice.setConfig(new)
@@ -181,10 +181,12 @@ extension ReverbEffect {
     return .merge(
       .run { [clock] send in
         try await clock.sleep(for: debounceDurations.effectsDisplayUpdates)
+        if Task.isCancelled { return }
         await send(.updateDebounced)
       }.cancellable(id: CancelId.reverbEffectUpdateDebouncer, cancelInFlight: true),
       .run(priority: .utility) { [clock] send in
         try await clock.sleep(for: debounceDurations.effectsConfigurationSaves)
+        if Task.isCancelled { return }
         await send(.saveDebounced)
       }.cancellable(id: CancelId.reverbEffectSaveDebouncer, cancelInFlight: true)
     )

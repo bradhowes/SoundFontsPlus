@@ -13,7 +13,7 @@ extension Package.Dependency {
   static var morkAndMIDI: PackageDescription.Package.Dependency {
     useLocalMorkAndMIDI ?
       .package(name: "MorkAndMIDI", path: myLocal("morkandmidi")) :
-      .package(url: myRepo("morkandmidi"), from: "5.1.0")
+      .package(url: myRepo("morkandmidi"), from: "7.0.0")
   }
 
   static var sf2Lib: PackageDescription.Package.Dependency {

@@ -16,7 +16,6 @@
     "runtimeIssueDetection" : {
       "severity" : "failure"
     },
-    "testRepetitionMode" : "retryOnFailure",
     "testTimeoutsEnabled" : true,
     "threadPerformanceCheckerRuntimeIssueDetection" : {
       "severity" : "failure"

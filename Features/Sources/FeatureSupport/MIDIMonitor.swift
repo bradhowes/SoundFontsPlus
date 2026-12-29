@@ -35,15 +35,17 @@ public struct MIDITrafficStreamProvider: Sendable {
   }
 }
 
+/**
+ Receives MIDI events from a `MIDI` instance and forwards them to a MIDI instrument (SF2LibAU). Also decides which
+ MIDI sources to connect to, and publishes connection state, traffic, and note activity for the UI.
+
+ We want all traffic to appear in the `traffic` tap, regardless of channel, so the `MIDI` instance is not configured
+ with a channel filter. Instead, we filter traffic ourselves in `acceptsTraffic` using the `midiChannel` shared value
+ to determine if we forward the traffic to the synth.
+ */
 public final class MIDIMonitor: @unchecked Sendable {
 
   let midiInstrument: AVAudioUnitMIDIInstrument
-
-  // We want all traffic to appear in the `traffic` tap, regardless of channel. However, we *will* filter
-  // traffic ourselvee in the `accepts` method where we use the `midiChannel` shared value to determine if
-  // we forward the traffic to the synth.
-  public var channel: Int { -1 }
-  public var group: Int { -1 }
 
   /// Publisher of the state of the current connections established between the app and external MIDI devices.
   @Published public var connectivity: [MIDI.SourceConnectionState]
@@ -51,6 +53,9 @@ public final class MIDIMonitor: @unchecked Sendable {
   @Published public var traffic: MIDITrafficStat?
   /// Publisher of note ON/OFF commands that were sent to the synth
   @Published public var notes: MIDINote?
+
+  /// Task that watches for connection changes in the attached `MIDI` instance
+  private var connectionEventsTask: Task<Void, Never>?
 
   /**
    Create new instance that sends MIDI traffic to the given MIDI instrument (SF2LibAU).
@@ -61,9 +66,53 @@ public final class MIDIMonitor: @unchecked Sendable {
     self.midiInstrument = instrument
     self.connectivity = []
   }
+
+  deinit {
+    connectionEventsTask?.cancel()
+  }
+
+  /**
+   Install this instance as the event handler and connection filter of the given `MIDI` instance, and start watching
+   for connection changes.
+
+   - parameter midi: the `MIDI` instance to receive from
+   */
+  public func attach(to midi: MIDI) {
+    midi.connectionFilter = { [weak self] uniqueId in self?.shouldConnect(to: uniqueId) ?? false }
+    midi.onEvent = { [weak self] event in self?.receive(event) }
+
+    // Obtain the stream now so that no connection events are missed before the task starts iterating.
+    let connectionEvents = midi.connectionEvents()
+    connectivity = midi.sourceConnections
+    connectionEventsTask?.cancel()
+    connectionEventsTask = Task { [weak self] in
+      for await event in connectionEvents {
+        guard let self else { return }
+        switch event {
+        case .connected, .disconnected:
+          log.debug("connection event: \(String(describing: event), privacy: .public)")
+          self.connectivity = midi.sourceConnections
+        case .activity:
+          break
+        }
+      }
+    }
+  }
+
+  /**
+   Remove this instance from the given `MIDI` instance so that it no longer receives events or decides connections.
+
+   - parameter midi: the `MIDI` instance to detach from
+   */
+  public func detach(from midi: MIDI) {
+    midi.onEvent = nil
+    midi.connectionFilter = nil
+    connectionEventsTask?.cancel()
+    connectionEventsTask = nil
+  }
 }
 
-extension MIDIMonitor: Monitor {
+extension MIDIMonitor {
 
   /**
    Determine if the remote device should be connected to.
@@ -88,29 +137,39 @@ extension MIDIMonitor: Monitor {
     log.debug("shouldConnect - uniqueId: \(uniqueId.asHex) result: \(midiAutoConnect)")
     return midiAutoConnect
   }
-
-  public func didUpdateConnections(connected: any Sequence<MIDIEndpointRef>, disappeared: any Sequence<MIDIUniqueID>) {
-    log.debug("didUpdateConnections: \(connected.map(\.uniqueId.asHex)) - \(String(describing: disappeared), privacy: .public)")
-    @Dependency(\.midiProvider) var midiProvider
-    if let midi = midiProvider.midi() {
-      self.connectivity = midi.sourceConnections
-    }
-  }
 }
 
 extension MIDIMonitor {
-  public func didConnect(to uniqueId: MIDIUniqueID) {}
-  public func willUpdateConnections() {}
-  public func didInitialize() {}
-  public func willUninitialize() {}
-  public func didCreate(inputPort: MIDIPortRef) {}
-  public func willDelete(inputPort: MIDIPortRef) {}
-  public func didStart() {}
-  public func didStop() {}
-  public func didSee(uniqueId: MIDIUniqueID, group: Int, channel: Int) {}
-}
 
-extension MIDIMonitor: Receiver {
+  /**
+   Process a MIDI event. MIDI 1.0 and MIDI 2.0 messages arrive as the same `MIDIMessage` cases; values are converted to
+   their MIDI 1.0 resolution before being sent to the instrument.
+
+   - parameter event: the event to process
+   */
+  public func receive(_ event: MIDIEvent) {
+    let source = event.source.uniqueID
+    switch event.message {
+    case let .noteOff(channel, note, velocity, _):
+      noteOff(source: source, note: note.value, velocity: velocity.midi1.value, channel: channel.value)
+    case let .noteOn(channel, note, velocity, _):
+      noteOn(source: source, note: note.value, velocity: velocity.midi1NoteOn.value, channel: channel.value)
+    case let .polyphonicKeyPressure(channel, note, pressure):
+      polyphonicKeyPressure(source: source, note: note.value, pressure: pressure.midi1.value, channel: channel.value)
+    case let .controlChange(channel, controller, value):
+      controlChange(source: source, controller: controller.value, value: value.midi1.value, channel: channel.value)
+    case let .programChange(channel, program, _):
+      programChange(source: source, program: program.value, channel: channel.value)
+    case let .channelPressure(channel, pressure):
+      channelPressure(source: source, pressure: pressure.midi1.value, channel: channel.value)
+    case let .pitchBend(channel, value):
+      pitchBendChange(source: source, value: value.midi1.value, channel: channel.value)
+    case .systemReset:
+      systemReset(source: source)
+    default:
+      break
+    }
+  }
 
   private func acceptsTraffic(source: MIDIUniqueID, channel: UInt8, notify: Bool = false) -> Bool {
     @Shared(.midiChannel) var midiChannel
@@ -121,45 +180,14 @@ extension MIDIMonitor: Receiver {
     return accepted
   }
 
-  public func perNotePitchBendChange(source: MIDIUniqueID, note: UInt8, value: UInt32) {}
-  public func timeCodeQuarterFrame(source: MIDIUniqueID, value: UInt8) {}
-  public func songPositionPointer(source: MIDIUniqueID, value: UInt16) {}
-  public func songSelect(source: MIDIUniqueID, value: UInt8) {}
-  public func tuneRequest(source: MIDIUniqueID) {}
-  public func timingClock(source: MIDIUniqueID) {}
-  public func startCurrentSequence(source: MIDIUniqueID) {}
-  public func continueCurrentSequence(source: MIDIUniqueID) {}
-  public func stopCurrentSequence(source: MIDIUniqueID) {}
-  public func activeSensing(source: MIDIUniqueID) {}
-  public func registeredPerNoteControllerChange(source: MIDIUniqueID, note: UInt8, controller: UInt8, value: UInt32) {}
-  public func assignablePerNoteControllerChange(source: MIDIUniqueID, note: UInt8, controller: UInt8, value: UInt32) {}
-  public func registeredControllerChange(source: MIDIUniqueID, controller: UInt16, value: UInt32) {}
-  public func assignableControllerChange(source: MIDIUniqueID, controller: UInt16, value: UInt32) {}
-  public func relativeRegisteredControllerChange(source: MIDIUniqueID, controller: UInt16, value: Int32) {}
-  public func relativeAssignableControllerChange(source: MIDIUniqueID, controller: UInt16, value: Int32) {}
-  public func perNoteManagement(source: MIDIUniqueID, note: UInt8, detach: Bool, reset: Bool) {}
-
-  public func noteOff(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
+  func noteOff(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel) {
       midiInstrument.stopNote(note, onChannel: channel)
       notes = .off(Note(midi: note))
     }
   }
 
-  // swiftlint:disable function_parameter_count
-  public func noteOff2(
-    source: MIDIUniqueID,
-    note: UInt8,
-    velocity: UInt16,
-    channel: UInt8,
-    attributeType: UInt8,
-    attributeData: UInt16
-  ) {
-    // noteOff(source: source, note: note, velocity: velocity.b0, channel: channel)
-  }
-  // swiftlint:enable function_parameter_count
-
-  public func noteOn(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
+  func noteOn(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel, notify: true) {
       midiInstrument.startNote(note, withVelocity: velocity, onChannel: channel)
       notes = .on(Note(midi: note))
@@ -168,30 +196,13 @@ extension MIDIMonitor: Receiver {
     // keyboard.noteIsOn(note: note)
   }
 
-  // swiftlint:disable function_parameter_count
-  public func noteOn2(
-    source: MIDIUniqueID,
-    note: UInt8,
-    velocity: UInt16,
-    channel: UInt8,
-    attributeType: UInt8,
-    attributeData: UInt16
-  ) {
-    // noteOn(source: source, note: note, velocity: velocity.b0, channel: channel)
-  }
-  // swiftlint:enable function_parameter_count
-
-  public func polyphonicKeyPressure(source: MIDIUniqueID, note: UInt8, pressure: UInt8, channel: UInt8) {
+  func polyphonicKeyPressure(source: MIDIUniqueID, note: UInt8, pressure: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel) {
       midiInstrument.sendPressure(forKey: note, withValue: pressure, onChannel: channel)
     }
   }
 
-  public func polyphonicKeyPressure2(source: MIDIUniqueID, note: UInt8, pressure: UInt32, channel: UInt8) {
-    // polyphonicKeyPressure(source: source, note: note, pressure: pressure.b0, channel: channel)
-  }
-
-  public func controlChange(source: MIDIUniqueID, controller: UInt8, value: UInt8, channel: UInt8) {
+  func controlChange(source: MIDIUniqueID, controller: UInt8, value: UInt8, channel: UInt8) {
     log.debug("controlCHange: \(controller) - \(value)")
     //
     //    let midiControllerIndex = Int(controller)
@@ -220,47 +231,35 @@ extension MIDIMonitor: Receiver {
     }
   }
 
-  public func controlChange2(source: MIDIUniqueID, controller: UInt8, value: UInt32, channel: UInt8) {
-    // controlChange(source: source, controller: controller, value: value.b0, channel: channel)
-  }
-
-  public func programChange(source: MIDIUniqueID, program: UInt8, channel: UInt8) {
+  func programChange(source: MIDIUniqueID, program: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel) {
       log.debug("programChange - \(source.asHex) - program: \(program)")
       midiInstrument.sendProgramChange(program, onChannel: channel)
     }
   }
 
-  public func programChange2(source: MIDIUniqueID, program: UInt8, bank: UInt16, channel: UInt8) {
-    // synth?.programChange(program: program)
-    // log.debug("programChange: \(program)")
-  }
-
-  public func channelPressure(source: MIDIUniqueID, pressure: UInt8, channel: UInt8) {
+  func channelPressure(source: MIDIUniqueID, pressure: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel) {
       log.debug("channelPressure - \(source.asHex) - pressure: \(pressure)")
       midiInstrument.sendPressure(pressure, onChannel: channel)
     }
   }
 
-  public func channelPressure2(source: MIDIUniqueID, pressure: UInt32, channel: UInt8) {
-    // synth?.channelPressure(pressure: pressure.b0)
-  }
-
-  public func pitchBendChange(source: MIDIUniqueID, value: UInt16, channel: UInt8) {
+  func pitchBendChange(source: MIDIUniqueID, value: UInt16, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel, notify: true) {
       log.debug("pitchBendChange - \(source.asHex) - value: \(value)")
       midiInstrument.sendPitchBend(value, onChannel: channel)
     }
   }
 
-  public func pitchBendChange2(source: MIDIUniqueID, value: UInt32, channel: UInt8) {
-    // synth?.pitchBendChange(value: value.w0 & 0x7FFF)
-  }
-
-  public func systemReset(source: MIDIUniqueID) {
+  func systemReset(source: MIDIUniqueID) {
     midiInstrument.reset()
   }
+}
+
+extension MIDIUniqueID {
+  /// Hex representation of the unique ID for logging (no longer public in MorkAndMIDI)
+  fileprivate var asHex: String { unsafe String(format: "0x%08X", UInt32(bitPattern: self)) }
 }
 
 private let log: Logger = .init(category: "MIDIMonitor")

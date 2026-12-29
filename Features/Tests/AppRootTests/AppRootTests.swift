@@ -30,6 +30,7 @@ import VolumeMonitor
 @testable import AppRoot
 
 @Suite(
+  .serialized,
   .dependencies {
     let mockVolume = OutputVolumeFlipFlop()
     $0.audioGraph = .testValue
@@ -103,9 +104,15 @@ struct AppRootTests {
     await store.receive(\.synth.activePresetIdChanged, 1) { $0.synth.activePresetId = 1 }
     await store.receive(\.toolBar.midiTrafficIndicator.initialize)
     await store.receive(\.synth.delegate.changedPresetInfo, 1)
-    await store.receive(\.delayEffect.activePresetIdChanged, 1) { $0.delayEffect.activePresetId = 1 }
+    await store.receive(\.delayEffect.activePresetIdChanged, 1) {
+      $0.delayEffect.activePresetId = 1
+      $0.delayEffect.config.presetId = 1
+    }
     await store.receive(\.keyboard.activePresetIdChanged, 1)
-    await store.receive(\.reverbEffect.activePresetIdChanged, 1) { $0.reverbEffect.activePresetId = 1 }
+    await store.receive(\.reverbEffect.activePresetIdChanged, 1) {
+      $0.reverbEffect.activePresetId = 1
+      $0.reverbEffect.config.presetId = 1
+    }
     await store.receive(\.soundFontsList.selectedIsNowActivated)
     await store.receive(\.toolBar.activePresetIdChanged, 1) { $0.toolBar.displayName = "Yamaha Grand Piano" }
     await store.receive(\.volumeMonitor.activePresetIdChanged, 1) {
@@ -182,9 +189,15 @@ struct AppRootTests {
       await store.send(\.activePresetIdChanged, 2)
       await store.receive(\.synth.activePresetIdChanged, 2) { $0.synth.activePresetId = 2 }
       await store.receive(\.synth.delegate.changedPresetInfo, 2)
-      await store.receive(\.delayEffect.activePresetIdChanged, 2) { $0.delayEffect.activePresetId = 2 }
+      await store.receive(\.delayEffect.activePresetIdChanged, 2) {
+        $0.delayEffect.activePresetId = 2
+        $0.delayEffect.config.presetId = 2
+      }
       await store.receive(\.keyboard.activePresetIdChanged, 2)
-      await store.receive(\.reverbEffect.activePresetIdChanged, 2) { $0.reverbEffect.activePresetId = 2 }
+      await store.receive(\.reverbEffect.activePresetIdChanged, 2) {
+        $0.reverbEffect.activePresetId = 2
+        $0.reverbEffect.config.presetId = 2
+      }
       await store.receive(\.soundFontsList.selectedIsNowActivated)
       let preset = Preset.with(id: 2)
       await store.receive(\.toolBar.activePresetIdChanged, 2) {
@@ -193,9 +206,48 @@ struct AppRootTests {
         $0.toolBar.isFavorite = preset?.isFavorite ?? false
       }
       await store.receive(\.volumeMonitor.activePresetIdChanged, 2) { $0.volumeMonitor.activePresetId = 2 }
+      await store.receive(\.delayEffect.enabled.setValue, false)
+      await store.receive(\.delayEffect.time.setValue, 0.5)
+      await store.receive(\.delayEffect.feedback.setValue, 25.0)
+      await store.receive(\.delayEffect.cutoff.setValue, 12000.0)
+      await store.receive(\.delayEffect.wetDryMix.setValue, 50.0)
+      await store.receive(\.reverbEffect.enabled.setValue, false)
+      await store.receive(\.reverbEffect.wetDryMix.setValue, 50.0)
+
       await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
+      await store.receive(\.delayEffect.time.title.valueChanged, 0.5) {
+        $0.delayEffect.time.title.formattedValue = "0,5"
+      }
+      await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
+      await store.receive(\.delayEffect.feedback.title.valueChanged, 25.0) {
+        $0.delayEffect.feedback.title.formattedValue = "25"
+      }
+      await store.receive(\.delayEffect.feedback.track.valueChanged, 25.0)
+      await store.receive(\.delayEffect.cutoff.title.valueChanged, 12000.0) {
+        $0.delayEffect.cutoff.title.formattedValue = "12 000"
+      }
+      await store.receive(\.delayEffect.cutoff.track.valueChanged, 12000.0)
+      await store.receive(\.delayEffect.wetDryMix.title.valueChanged, 50.0) {
+        $0.delayEffect.wetDryMix.title.formattedValue = "50"
+      }
+      await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
+      await store.receive(\.reverbEffect.wetDryMix.title.valueChanged, 50.0) {
+        $0.reverbEffect.wetDryMix.title.formattedValue = "50"
+      }
+      await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
+
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
       await store.receive(\.synth.lastPresetLoadFinished)
+
+      @Dependency(\.continuousClock) var clock
+      let testClock = clock as! TestClock<Duration>
+      await testClock.advance(by: .milliseconds(Theme().knob.showValueDuration))
+
+      await store.receive(\.delayEffect.time.title.valueDisplayTimerFired) { $0.delayEffect.time.title.formattedValue = "" }
+      await store.receive(\.delayEffect.feedback.title.valueDisplayTimerFired) { $0.delayEffect.feedback.title.formattedValue = "" }
+      await store.receive(\.delayEffect.cutoff.title.valueDisplayTimerFired) { $0.delayEffect.cutoff.title.formattedValue = "" }
+      await store.receive(\.delayEffect.wetDryMix.title.valueDisplayTimerFired) { $0.delayEffect.wetDryMix.title.formattedValue = "" }
+      await store.receive(\.reverbEffect.wetDryMix.title.valueDisplayTimerFired) { $0.reverbEffect.wetDryMix.title.formattedValue = "" }
       // await store.receive(\.toolBar.activeVoiceCountChanged, 2) { $0.toolBar.activeVoiceCount = 2 }
     }
   }
@@ -274,7 +326,7 @@ struct AppRootTests {
       await store.send(\.toolBar.delegate, .settingsButtonTapped)
       #expect(store.state.destination != nil)
       let settings = store.state.destination
-      #expect(lastShowedChangesVersion == "27.2")
+      #expect(lastShowedChangesVersion == "27.3")
       await store.send(\.destination.settings.delegate, .showChanges)
       #expect(store.state.destination != settings)
       #expect(lastShowedChangesVersion != "")

@@ -1,7 +1,7 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
 import DependenciesTestSupport
-import FeatureSupport
+@testable import FeatureSupport
 import MIDIConnections
 import MIDITrafficIndicator
 import MorkAndMIDI
@@ -53,7 +53,9 @@ struct SettingsTests {
     @Dependency(\.midiProvider) var midiProvider
     let midi = midiProvider.midi()
     @Shared(.midiMonitor) var midiMonitor = MIDIMonitor(instrument: MockAudioUnit())
-    midi?.receiver = midiMonitor
+    if let midi, let midiMonitor {
+      midiMonitor.attach(to: midi)
+    }
 
     try await initialized { store in
       await store.withExhaustivity(.off(showSkippedAssertions: false)) {

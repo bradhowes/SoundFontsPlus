@@ -319,8 +319,13 @@ extension AppRoot {
     // By design MIDI does not have a complete 'stop' function, so there could be messages coming over after we are
     // deinitialized. Remove any installed MIDIMonitor so that it will no longer try to access the database.
     if let midi = midiProvider.midi() {
-      midi.monitor = nil
-      midi.receiver = nil
+      @Shared(.midiMonitor) var midiMonitor
+      if let midiMonitor {
+        midiMonitor.detach(from: midi)
+      } else {
+        midi.onEvent = nil
+        midi.connectionFilter = nil
+      }
       midi.stop()
     }
 
@@ -393,8 +398,7 @@ extension AppRoot {
       $0 = monitor
     }
 
-    midi.receiver = monitor
-    midi.monitor = monitor
+    monitor.attach(to: midi)
   }
 
   private func missingSoundFontDetected(_ state: inout State, soundFontId: SoundFont.ID) -> Effect<Action> {

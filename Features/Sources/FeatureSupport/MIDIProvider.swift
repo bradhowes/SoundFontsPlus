@@ -1,8 +1,10 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
 import AVFAudio.AVAudioSession
+import BaseSupport
 import Dependencies
 public import MorkAndMIDI
+import os
 import Sharing
 
 /**
@@ -18,8 +20,17 @@ public struct MIDIProvider: Sendable {
 
   public static func makeMIDI(clientName: String, midiProto: MIDIProto = .v1_0) -> MIDI {
     @Shared(.midiInputPortId) var midiInputPortId
-    let midi = MIDI(clientName: clientName, uniqueId: Int32(midiInputPortId), midiProto: midiProto)
-    DispatchQueue.main.async { midi.start() }
+    let midi = MIDI(
+      configuration: .init(clientName: clientName, uniqueId: Int32(midiInputPortId), midiProto: midiProto)
+    )
+    // `start` must run on the main actor so that CoreMIDI delivers its notifications on the main run loop.
+    Task { @MainActor in
+      do {
+        try midi.start()
+      } catch {
+        log.error("failed to start MIDI - \(String(describing: error), privacy: .public)")
+      }
+    }
     return midi
   }
 }
@@ -44,3 +55,5 @@ extension DependencyValues {
     set { self[MIDIProvider.self] = newValue }
   }
 }
+
+private let log: Logger = .init(category: "MIDIProvider")
