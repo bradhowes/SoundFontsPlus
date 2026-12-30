@@ -127,12 +127,23 @@ struct AppRootTests {
     await store.receive(\.reverbEffect.enabled.setValue, false)
     await store.receive(\.reverbEffect.wetDryMix.setValueSilently, 50.0)
     await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
+
+    await store.receive(\.delayEffect.time.title.valueChanged) { $0.delayEffect.time.title.formattedValue = "0,5" }
     await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
+    await store.receive(\.delayEffect.feedback.title.valueChanged) { $0.delayEffect.feedback.title.formattedValue = "25" }
     await store.receive(\.delayEffect.feedback.track.valueChanged, 25.0)
+    await store.receive(\.delayEffect.cutoff.title.valueChanged) { $0.delayEffect.cutoff.title.formattedValue = "12 000" }
     await store.receive(\.delayEffect.cutoff.track.valueChanged, 12000.0)
+    await store.receive(\.delayEffect.wetDryMix.title.valueChanged) { $0.delayEffect.wetDryMix.title.formattedValue = "50" }
     await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
+    await store.receive(\.reverbEffect.wetDryMix.title.valueChanged) { $0.reverbEffect.wetDryMix.title.formattedValue = "50" }
     await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.presetsList.presetSourceChanged, .active(1)) { $0.presetsList.scrollToTarget = .preset(1) }
+    await store.receive(\.delayEffect.time.delegate.valueChanged)
+    await store.receive(\.delayEffect.feedback.delegate.valueChanged)
+    await store.receive(\.delayEffect.cutoff.delegate.valueChanged)
+    await store.receive(\.delayEffect.wetDryMix.delegate.valueChanged)
+    await store.receive(\.reverbEffect.wetDryMix.delegate.valueChanged)
     await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoadingPreset = false }
 
     try await store.withExhaustivity(exhaustivity) {
@@ -215,28 +226,29 @@ struct AppRootTests {
       await store.receive(\.reverbEffect.wetDryMix.setValue, 50.0)
 
       await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
-      await store.receive(\.delayEffect.time.title.valueChanged, 0.5) {
-        $0.delayEffect.time.title.formattedValue = "0,5"
-      }
+      await store.receive(\.delayEffect.time.delegate.valueChanged)
+      await store.receive(\.delayEffect.time.title.valueChanged)
       await store.receive(\.delayEffect.time.track.valueChanged, 0.5)
-      await store.receive(\.delayEffect.feedback.title.valueChanged, 25.0) {
-        $0.delayEffect.feedback.title.formattedValue = "25"
-      }
+      await store.receive(\.delayEffect.feedback.delegate.valueChanged)
+      await store.receive(\.delayEffect.feedback.title.valueChanged)
       await store.receive(\.delayEffect.feedback.track.valueChanged, 25.0)
-      await store.receive(\.delayEffect.cutoff.title.valueChanged, 12000.0) {
-        $0.delayEffect.cutoff.title.formattedValue = "12 000"
-      }
+      await store.receive(\.delayEffect.cutoff.delegate.valueChanged)
+      await store.receive(\.delayEffect.cutoff.title.valueChanged)
       await store.receive(\.delayEffect.cutoff.track.valueChanged, 12000.0)
-      await store.receive(\.delayEffect.wetDryMix.title.valueChanged, 50.0) {
-        $0.delayEffect.wetDryMix.title.formattedValue = "50"
-      }
+      await store.receive(\.delayEffect.wetDryMix.delegate.valueChanged)
+      await store.receive(\.delayEffect.wetDryMix.title.valueChanged)
       await store.receive(\.delayEffect.wetDryMix.track.valueChanged, 50.0)
-      await store.receive(\.reverbEffect.wetDryMix.title.valueChanged, 50.0) {
-        $0.reverbEffect.wetDryMix.title.formattedValue = "50"
-      }
+      await store.receive(\.reverbEffect.wetDryMix.delegate.valueChanged)
+      await store.receive(\.reverbEffect.wetDryMix.title.valueChanged)
       await store.receive(\.reverbEffect.wetDryMix.track.valueChanged, 50.0)
 
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
+      await store.receive(\.delayEffect.time.delegate.valueChanged)
+      await store.receive(\.delayEffect.feedback.delegate.valueChanged)
+      await store.receive(\.delayEffect.cutoff.delegate.valueChanged)
+      await store.receive(\.delayEffect.wetDryMix.delegate.valueChanged)
+      await store.receive(\.reverbEffect.wetDryMix.delegate.valueChanged)
+
       await store.receive(\.synth.lastPresetLoadFinished)
 
       @Dependency(\.continuousClock) var clock
@@ -247,7 +259,7 @@ struct AppRootTests {
       await store.receive(\.delayEffect.feedback.title.valueDisplayTimerFired) { $0.delayEffect.feedback.title.formattedValue = "" }
       await store.receive(\.delayEffect.cutoff.title.valueDisplayTimerFired) { $0.delayEffect.cutoff.title.formattedValue = "" }
       await store.receive(\.delayEffect.wetDryMix.title.valueDisplayTimerFired) { $0.delayEffect.wetDryMix.title.formattedValue = "" }
-      await store.receive(\.reverbEffect.wetDryMix.title.valueDisplayTimerFired) { $0.reverbEffect.wetDryMix.title.formattedValue = "" }
+       await store.receive(\.reverbEffect.wetDryMix.title.valueDisplayTimerFired) { $0.reverbEffect.wetDryMix.title.formattedValue = "" }
       // await store.receive(\.toolBar.activeVoiceCountChanged, 2) { $0.toolBar.activeVoiceCount = 2 }
     }
   }

@@ -15,7 +15,7 @@ struct DebounceDurationsTests {
   )
   func liveValues() async throws {
     @Dependency(\.debounceDurations) var dd
-    #expect(dd.effectsConfigurationSaves == .milliseconds(1000))
+    #expect(dd.effectsConfigurationSaves == .milliseconds(5000))
     #expect(dd.effectsDisplayUpdates == .milliseconds(100))
   }
 

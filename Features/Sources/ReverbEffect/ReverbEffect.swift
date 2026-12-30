@@ -150,10 +150,19 @@ extension ReverbEffect {
 
     defer { state.activePresetId = presetId }
 
-    return (state.activePresetId == nil || changed) ? .merge(
-      .send(.enabled(.setValue(new.enabled))),
-      .send(.wetDryMix(.setValueSilently(new.wetDryMix)))
-    ) : .none
+    if state.activePresetId == nil {
+      return .merge(
+        .send(.enabled(.setValue(new.enabled))),
+        .send(.wetDryMix(.setValueSilently(new.wetDryMix))),
+      )
+    } else if changed {
+      return .merge(
+        .send(.enabled(.setValue(new.enabled))),
+        .send(.wetDryMix(.setValue(new.wetDryMix))),
+      )
+    }
+
+    return .none
   }
 
   private func deinitialize(_ state: inout State) -> Effect<Action> {
