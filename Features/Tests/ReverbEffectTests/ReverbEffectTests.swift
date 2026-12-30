@@ -226,23 +226,16 @@ struct ReverbEffectTests {
     #expect(store.state.config.enabled == true)
     #expect(store.state.dirty == false)
 
-    var expected = ReverbConfig.Draft(
-      roomPreset: .plate,
-      wetDryMix: 50.0,
-      enabled: true,
-      presetId: 2
-    )
-    expected.id = 2
-
+    // The global settings carry over unchanged; only ownership moves to preset 2's existing record.
     await store.send(.locked(.toggleTapped(false))) {
       $0.locked.isOn = false
-      $0.config = expected
+      $0.config.id = 2
+      $0.config.presetId = 2
     }
 
     // Preset 2 must now hold the global settings in the database.
     let saved = try #require(ReverbConfig.with(presetId: 2))
-    #expect(ReverbConfig.Draft(saved) == expected)
-    #expect(store.state.dirty == false)
+    expectNoDifference(ReverbConfig.Draft(saved), store.state.config)
 
     await store.send(.deinitialize)
   }

@@ -226,25 +226,16 @@ struct DelayEffectTests {
     #expect(store.state.config.enabled == true)
     #expect(store.state.dirty == false)
 
-    var expected = DelayConfig.Draft(
-      time: 0.5,
-      feedback: 80,
-      cutoff: 8000.0,
-      wetDryMix: 50.0,
-      enabled: true,
-      presetId: 2
-    )
-    expected.id = 2
-
+    // The global settings carry over unchanged; only ownership moves to preset 2's existing record.
     await store.send(.locked(.toggleTapped(false))) {
       $0.locked.isOn = false
-      $0.config = expected
+      $0.config.id = 2
+      $0.config.presetId = 2
     }
 
     // Preset 2 must now hold the global settings in the database.
     let saved = try #require(DelayConfig.with(presetId: 2))
-    #expect(DelayConfig.Draft(saved) == expected)
-    #expect(store.state.dirty == false)
+    expectNoDifference(DelayConfig.Draft(saved), store.state.config)
 
     await store.send(.deinitialize)
   }

@@ -297,11 +297,11 @@ extension PackageDescription.Target {
 
   public static func testFeature(
     _ name: String,
-    dependencies: [PackageDescription.Target.Dependency] = [
-      .product(name: "Numerics", package: "swift-numerics")
-    ],
+    dependencies: [PackageDescription.Target.Dependency] = [],
     resources: [PackageDescription.Resource] = []
   ) -> PackageDescription.Target {
+    // NOTE: do not link products that the tested target already provides (e.g. Numerics via BaseSupport) -- doing so
+    // creates duplicate class definitions at runtime.
     .testTarget(name: name + "Tests", dependencies: dependencies + [.init(stringLiteral: name)], resources: resources)
   }
 }
@@ -339,10 +339,10 @@ func setSwiftSettings() {
       // test targets
     case .test:
       target.swiftSettings = globalSwiftSettings + (target.swiftSettings ?? [])
+      // SnapshotTesting is provided by TestSupport, so it must not be linked here as well.
       target.dependencies += [
         "TestSupport",
         .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
-        .product(name: "SnapshotTesting", package: "swift-snapshot-testing")
       ]
 
     default:
