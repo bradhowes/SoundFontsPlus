@@ -213,6 +213,43 @@ struct DelayEffectTests {
   }
 
   @Test
+  func globalLockDisabledSavesGlobalConfigToActivePreset() async throws {
+    $delayLockEnabled.withLock { $0 = true }
+
+    // The global (locked) config comes from preset 1, but preset 2 is the active one.
+    let store = TestStoreOf<DelayEffect>(initialState: .init(presetId: 1, activePresetId: 2)) {
+      DelayEffect()
+    } withDependencies: {
+      $0.delayDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
+    }
+
+    #expect(store.state.config.enabled == true)
+    #expect(store.state.dirty == false)
+
+    var expected = DelayConfig.Draft(
+      time: 0.5,
+      feedback: 80,
+      cutoff: 8000.0,
+      wetDryMix: 50.0,
+      enabled: true,
+      presetId: 2
+    )
+    expected.id = 2
+
+    await store.send(.locked(.toggleTapped(false))) {
+      $0.locked.isOn = false
+      $0.config = expected
+    }
+
+    // Preset 2 must now hold the global settings in the database.
+    let saved = try #require(DelayConfig.with(presetId: 2))
+    #expect(DelayConfig.Draft(saved) == expected)
+    #expect(store.state.dirty == false)
+
+    await store.send(.deinitialize)
+  }
+
+  @Test
   func presetIdChangedWhileLocked() async throws {
     $delayLockEnabled.withLock { $0 = true }
 

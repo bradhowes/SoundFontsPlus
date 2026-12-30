@@ -4,7 +4,7 @@ public import AVFAudio.AVAudioUnitReverb
 public import AUv3Controls
 public import CasePaths
 public import ComposableArchitecture
-import FeatureSupport
+public import FeatureSupport
 public import Models
 import SQLiteData
 public import SwiftUI
@@ -12,10 +12,10 @@ public import Tagged
 
 @Reducer
 public struct ReverbEffect {
-  public static let unsetPresetId: Preset.ID = -1
+  public static let unsetPresetId: Preset.ID = State.unsetPresetId
 
   @ObservableState
-  public struct State: Equatable {
+  public struct State: Equatable, EffectConfigState {
     public var activePresetId: Preset.ID?
     public var config: ReverbConfig.Draft
     public var enabled: ToggleFeature.State
@@ -103,34 +103,26 @@ public struct ReverbEffect {
 extension ReverbEffect {
 
   private func activePresetIdChanged(_ state: inout State, presetId: Preset.ID?) -> Effect<Action> {
-    log.info("activePresetIdChanged BEGIN")
-
-    // Nothing to do?
-    guard
-      !state.locked.isOn,
-      let presetId,
-      state.config.presetId != presetId
-    else {
-      log.info("activePresetIdChanged END - nothing to do")
+    switch state.presetChange(to: presetId) {
+    case nil:
+      log.info("activePresetIdChanged - nothing to do")
       return .none
-    }
 
-    // Nothing to save?
-    guard
-      state.config.presetId != Self.unsetPresetId,
-      state.dirty
-    else {
-      log.info("activePresetIdChanged END - nothing to save")
+    case .apply(let presetId):
+      log.info("activePresetIdChanged - nothing to save")
       return applyConfigForPreset(&state, presetId: presetId)
-    }
 
-    log.info("activePresetIdChanged END - saving")
-    // Save current changes and then apply new config. Order is important here.
-    return .concatenate(
-      .run { [toSave = state.config] _ in ReverbConfig.save(config: toSave) },
-      .run { send in await send(.applyConfigForPreset(presetId)) }
-        .cancellable(id: CancelId.reverbEffectApplyConfigForPreset, cancelInFlight: true)
-    )
+    case let .saveThenApply(toSave, presetId):
+      log.info("activePresetIdChanged - saving")
+      // Save current changes and then apply new config. Order is important here. We do not want the `save` to be cancelled or
+      // else we could lose changes made by the user. We do allow cancelling the `applyConfigForPreset` since we only care about
+      // the last call.
+      return .concatenate(
+        .run { _ in ReverbConfig.Draft.save(toSave) },
+        .run { send in await send(.applyConfigForPreset(presetId)) }
+          .cancellable(id: CancelId.reverbEffectApplyConfigForPreset, cancelInFlight: true)
+      )
+    }
   }
 
   private func applyConfigForPreset(_ state: inout State, presetId: Preset.ID) -> Effect<Action> {
@@ -140,33 +132,16 @@ extension ReverbEffect {
     let new = ReverbConfig.draft(for: presetId, cloning: now)
     log.debug("applyConfigForPreset - new: \(new)")
 
-    state.dirty = false
+    guard let sync = state.install(new, for: presetId, setConfig: reverbDevice.setConfig) else { return .none }
 
-    let changed = now != new
-    if changed {
-      state.config = new
-      reverbDevice.setConfig(new)
-    }
-
-    defer { state.activePresetId = presetId }
-
-    if state.activePresetId == nil {
-      return .merge(
-        .send(.enabled(.setValue(new.enabled))),
-        .send(.wetDryMix(.setValueSilently(new.wetDryMix))),
-      )
-    } else if changed {
-      return .merge(
-        .send(.enabled(.setValue(new.enabled))),
-        .send(.wetDryMix(.setValue(new.wetDryMix))),
-      )
-    }
-
-    return .none
+    return .merge(
+      .send(.enabled(.setValue(new.enabled))),
+      .send(.wetDryMix(sync.knob(new.wetDryMix))),
+    )
   }
 
   private func deinitialize(_ state: inout State) -> Effect<Action> {
-    if state.dirty { saveDebounced(&state) }
+    state.saveIfDirty()
     return .merge(CancelId.allCases.map { .cancel(id: $0) })
   }
 
@@ -187,15 +162,8 @@ extension ReverbEffect {
     )
   }
 
-  @discardableResult
   private func saveDebounced(_ state: inout State) -> Effect<Action> {
-    if state.dirty,
-       let presetId = state.activePresetId,
-       state.config.presetId == presetId,
-       let found = ReverbConfig.save(config: state.config) {
-      state.dirty = false
-      state.config = .init(found)
-    }
+    state.saveIfDirty()
     return .none
   }
 
@@ -204,17 +172,7 @@ extension ReverbEffect {
     path: WritableKeyPath<ReverbConfig.Draft, T>,
     value: T
   ) -> Effect<Action> {
-    guard
-      let presetId = state.activePresetId,
-      abs(state.config[keyPath: path] - value) > 1e-8
-    else {
-      return .none
-    }
-    state.config.presetId = presetId
-    state.config[keyPath: path] = value
-    let config = state.config
-    log.info("updateAndSave - \(config, privacy: .public)")
-    return runDebouncers(&state)
+    state.update(path, to: value) ? configChanged(&state) : .none
   }
 
   private func updateAndSave<T: Equatable>(
@@ -222,14 +180,10 @@ extension ReverbEffect {
     path: WritableKeyPath<ReverbConfig.Draft, T>,
     value: T
   ) -> Effect<Action> {
-    guard
-      let presetId = state.activePresetId,
-      state.config[keyPath: path] != value
-    else {
-      return .none
-    }
-    state.config.presetId = presetId
-    state.config[keyPath: path] = value
+    state.update(path, to: value) ? configChanged(&state) : .none
+  }
+
+  private func configChanged(_ state: inout State) -> Effect<Action> {
     let config = state.config
     log.info("updateAndSave - \(config, privacy: .public)")
     return runDebouncers(&state)
@@ -248,6 +202,8 @@ extension ReverbEffect {
     localConfig.enabled = state.config.enabled
     state.config = localConfig
     reverbDevice.setConfig(state.config)
+    // The preset now holds the global settings, so they must be persisted
+    state.dirty = true
     return saveDebounced(&state)
   }
 

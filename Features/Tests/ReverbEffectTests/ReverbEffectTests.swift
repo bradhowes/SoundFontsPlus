@@ -213,6 +213,41 @@ struct ReverbEffectTests {
   }
 
   @Test
+  func globalLockDisabledSavesGlobalConfigToActivePreset() async throws {
+    $reverbLockEnabled.withLock { $0 = true }
+
+    // The global (locked) config comes from preset 1, but preset 2 is the active one.
+    let store = TestStoreOf<ReverbEffect>(initialState: .init(presetId: 1, activePresetId: 2)) {
+      ReverbEffect()
+    } withDependencies: {
+      $0.reverbDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
+    }
+
+    #expect(store.state.config.enabled == true)
+    #expect(store.state.dirty == false)
+
+    var expected = ReverbConfig.Draft(
+      roomPreset: .plate,
+      wetDryMix: 50.0,
+      enabled: true,
+      presetId: 2
+    )
+    expected.id = 2
+
+    await store.send(.locked(.toggleTapped(false))) {
+      $0.locked.isOn = false
+      $0.config = expected
+    }
+
+    // Preset 2 must now hold the global settings in the database.
+    let saved = try #require(ReverbConfig.with(presetId: 2))
+    #expect(ReverbConfig.Draft(saved) == expected)
+    #expect(store.state.dirty == false)
+
+    await store.send(.deinitialize)
+  }
+
+  @Test
   func presetIdChangedWhileLocked() async throws {
     $reverbLockEnabled.withLock { $0 = true }
     let store = store()
