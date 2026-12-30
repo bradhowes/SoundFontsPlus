@@ -23,12 +23,7 @@ public struct DelayEffect {
     public var feedback: KnobFeature.State
     public var cutoff: KnobFeature.State
     public var wetDryMix: KnobFeature.State
-    public var dirty: Bool {
-      didSet {
-        let value = self.dirty
-        log.debug("dirty was changed \(value)")
-      }
-    }
+    public var dirty: Bool
 
     public init(
       presetId: Preset.ID = DelayEffect.unsetPresetId,
@@ -114,18 +109,18 @@ public struct DelayEffect {
       return switch action {
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .applyConfigForPreset(let presetId): applyConfigForPreset(&state, presetId: presetId)
-      case .cutoff(.track(.valueChanged(let value))): updateAndSave(&state, path: \.cutoff, value: value)
+      case .cutoff(.delegate(.valueChanged)): updateAndSave(&state, path: \.cutoff, value: state.cutoff.value)
       case .cutoff: .none
       case .deinitialize: deinitialize(&state)
       case .enabled: updateAndSave(&state, path: \.enabled, value: state.enabled.isOn)
-      case .feedback(.track(.valueChanged(let value))): updateAndSave(&state, path: \.feedback, value: value)
+      case .feedback(.delegate(.valueChanged)): updateAndSave(&state, path: \.feedback, value: state.feedback.value)
       case .feedback: .none
       case .locked: updateLocked(&state)
       case .saveDebounced: saveDebounced(&state)
-      case .time(.track(.valueChanged(let value))): updateAndSave(&state, path: \.time, value: value)
+      case .time(.delegate(.valueChanged)): updateAndSave(&state, path: \.time, value: state.time.value)
       case .time: .none
       case .updateDebounced: updateDebounced(&state)
-      case .wetDryMix(.track(.valueChanged(let value))): updateAndSave(&state, path: \.wetDryMix, value: value)
+      case .wetDryMix(.delegate(.valueChanged)): updateAndSave(&state, path: \.wetDryMix, value: state.wetDryMix.value)
       case .wetDryMix: .none
       }
     }

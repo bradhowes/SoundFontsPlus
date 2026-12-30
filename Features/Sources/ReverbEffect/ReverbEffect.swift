@@ -21,12 +21,7 @@ public struct ReverbEffect {
     public var enabled: ToggleFeature.State
     public var locked: ToggleFeature.State
     public var wetDryMix: KnobFeature.State
-    public var dirty: Bool {
-      didSet {
-        let value = self.dirty
-        log.debug("dirty was changed - \(value)")
-      }
-    }
+    public var dirty: Bool
 
     public init(
       presetId: Preset.ID = ReverbEffect.unsetPresetId,
@@ -92,7 +87,7 @@ public struct ReverbEffect {
       case .roomPresetChanged(let value): updateAndSave(&state, path: \.roomPreset, value: value)
       case .saveDebounced: saveDebounced(&state)
       case .updateDebounced: updateDebounced(&state)
-      case .wetDryMix(.track(.valueChanged(let value))): updateAndSave(&state, path: \.wetDryMix, value: value)
+      case .wetDryMix(.delegate(.valueChanged)): updateAndSave(&state, path: \.wetDryMix, value: state.wetDryMix.value)
       case .wetDryMix: .none
       }
     }
@@ -155,19 +150,10 @@ extension ReverbEffect {
 
     defer { state.activePresetId = presetId }
 
-    if state.activePresetId == nil {
-      return .merge(
-        .send(.enabled(.setValue(new.enabled))),
-        .send(.wetDryMix(.setValueSilently(new.wetDryMix)))
-      )
-    } else if changed {
-      return .merge(
-        .send(.enabled(.setValue(new.enabled))),
-        .send(.wetDryMix(.setValue(new.wetDryMix)))
-      )
-    }
-
-    return .none
+    return (state.activePresetId == nil || changed) ? .merge(
+      .send(.enabled(.setValue(new.enabled))),
+      .send(.wetDryMix(.setValueSilently(new.wetDryMix)))
+    ) : .none
   }
 
   private func deinitialize(_ state: inout State) -> Effect<Action> {
@@ -194,10 +180,11 @@ extension ReverbEffect {
 
   @discardableResult
   private func saveDebounced(_ state: inout State) -> Effect<Action> {
-    state.dirty = false
-    if let presetId = state.activePresetId,
+    if state.dirty,
+       let presetId = state.activePresetId,
        state.config.presetId == presetId,
        let found = ReverbConfig.save(config: state.config) {
+      state.dirty = false
       state.config = .init(found)
     }
     return .none

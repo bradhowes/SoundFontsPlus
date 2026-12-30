@@ -62,7 +62,7 @@ let package = Package(
   ],
 
   dependencies: [
-    .package(url: myRepo("AUv3Controls"), from: "1.7.2"),
+    .package(url: myRepo("AUv3Controls"), from: "2.0.0"),
     .package(url: myRepo("brh-splitview"), from: "1.1.2"),
     //
     .helpInfoSpotlightOverlay,

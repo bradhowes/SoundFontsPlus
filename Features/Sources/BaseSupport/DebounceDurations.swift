@@ -19,7 +19,7 @@ public struct DebounceDurations {
 extension DebounceDurations: Sendable, DependencyKey {
   public static var liveValue: DebounceDurations {
     .init(
-      effectsConfigurationSaves: .milliseconds(1000),
+      effectsConfigurationSaves: .milliseconds(5000),
       effectsDisplayUpdates: .milliseconds(100)
     )
   }

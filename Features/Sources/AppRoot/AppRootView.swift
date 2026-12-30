@@ -60,6 +60,7 @@ public struct AppRootView: View {
     theme.toggle.onIndicatorSystemName = .effectsToggleOnButtonImageName
     theme.toggle.offIndicatorSystemName = .effectsToggleOffButtonImageName
     theme.fonts.value = .effectsControl
+    theme.fonts.label = .effectsControl
     return theme
   }
 
@@ -150,7 +151,6 @@ public struct AppRootView: View {
       .frame(height: effectsPanelVisible ? effectsViewHeight : 0.0)
       .frame(maxWidth: .infinity)
       .offset(y: effectsPanelVisible ? 0.0 : effectsViewHeight / 2 + dividerSpan * 2)
-      .knobValueEditor()
       .auv3ControlsTheme(theme)
       .helpInfoViewTag(.effectsPanel)
 

@@ -13,7 +13,6 @@ let package = Package(
     .library(name: "HostSupport", targets: ["HostSupport"])
   ],
   dependencies: [
-    .package(url: "https://github.com/bradhowes/AUv3Controls", from: "1.0.0"),
     .package(url: "https://github.com/bradhowes/typedfullstate", branch: "main"),
     .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.22.3"),
     .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.10.0"),
@@ -52,7 +51,6 @@ let package = Package(
            ),
     .target(name: "HostSupport",
             dependencies: [
-              .product(name: "AUv3Controls", package: "AUv3Controls"),
               .product(name: "Dependencies", package: "swift-dependencies"),
               .product(name: "DependenciesMacros", package: "swift-dependencies"),
               .product(name: "Sharing", package: "swift-sharing"),
