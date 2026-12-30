@@ -28,16 +28,42 @@ struct DelayEffectTests {
   fileprivate let theme = Theme()
   fileprivate let device = MockDelayDevice()
 
-  func store() -> TestStoreOf<DelayEffect> {
-    TestStoreOf<DelayEffect>(initialState: .init()) {
+  /**
+   Create a test store. It is non-exhaustive so that tests only assert end results (config, dirty flag, database
+   contents) and not the internal traffic of the knob and toggle features, which is covered by AUv3Controls tests.
+
+   NOTE: `initialState` must stay an autoclosure so that the state is created inside the test store's dependency context
+   (the state's initializer uses `delayDevice` and the knob formatters use dependencies).
+   */
+  func store(initialState: @autoclosure () -> DelayEffect.State = .init()) -> TestStoreOf<DelayEffect> {
+    let store = TestStoreOf<DelayEffect>(initialState: initialState()) {
       DelayEffect()
     } withDependencies: {
       $0.delayDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
     }
+    store.exhaustivity = .off
+    return store
   }
 
   func initialized(_ closure: (_ store: TestStoreOf<DelayEffect>) async throws -> Void) async throws {
     let store = store()
+    await store.send(\.activePresetIdChanged, 1) {
+      $0.activePresetId = 1
+      $0.config = DelayConfig.Draft(DelayConfig.with(presetId: 1)!)
+    }
+    await store.skipReceivedActions(strict: false)
+    #expect(store.state.dirty == false)
+
+    try await closure(store)
+    await store.send(.deinitialize)
+  }
+
+  /// Exhaustive on purpose: documents the control traffic produced when the first preset config is applied.
+  @Test
+  func initialization() async throws {
+    let store = store()
+    store.exhaustivity = .on
+
     await store.send(\.activePresetIdChanged, 1) {
       $0.activePresetId = 1
       $0.config = DelayConfig.Draft(DelayConfig.with(presetId: 1)!)
@@ -79,18 +105,12 @@ struct DelayEffectTests {
     await store.receive(\.cutoff.delegate.valueChanged)
     await store.receive(\.wetDryMix.delegate.valueChanged)
 
-    try await closure(store)
+    #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
+
     if store.state.dirty {
       await store.send(.deinitialize) { $0.dirty = false }
     } else {
       await store.send(.deinitialize)
-    }
-  }
-
-  @Test
-  func initialization() async throws {
-    try await initialized { store in
-      #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
     }
     #expect(await device.getTimesChanged() == 2)
   }
@@ -106,76 +126,40 @@ struct DelayEffectTests {
       #expect(store.state.config.enabled == true)
 
       await store.send(.enabled(.toggleTapped(false))) {
-        $0.config.presetId = store.state.activePresetId!
         $0.config.enabled = false
-        $0.enabled.isOn = false
         $0.dirty = true
       }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      var config = DelayConfig.Draft(
-        time: store.state.config.time,
-        feedback: store.state.config.feedback,
-        cutoff: store.state.config.cutoff,
-        wetDryMix: store.state.config.wetDryMix,
-        enabled: false,
-        presetId: store.state.config.presetId
-      )
-      config.id = 1
-
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced) {
-        $0.config = config
-        $0.dirty = false
-      }
+      await store.receive(\.saveDebounced) { $0.dirty = false }
+
+      expectNoDifference(DelayConfig.with(presetId: 1).map(DelayConfig.Draft.init), store.state.config)
     }
 
     #expect(await device.getTimesChanged() == 3)
   }
 
-  @Test(.disabled("FIXME"))
+  @Test
   func wetDryMix() async throws {
     @Dependency(\.continuousClock) var clock
     let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
-
       await store.send(.wetDryMix(.setValue(40)))
-      await store.receive(\.wetDryMix) {
-        $0.wetDryMix.title.formattedValue = "40"
-        $0.wetDryMix.title.value = 40.0
-      }
-      await store.receive(\.wetDryMix.track.valueChanged, 40.0) {
-        $0.config.wetDryMix = 40.0
-        $0.wetDryMix.track.norm = 0.4
-        $0.dirty = true
-      }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
-
-      var config2 = DelayConfig.Draft(
-        time: store.state.config.time,
-        feedback: store.state.config.feedback,
-        cutoff: store.state.config.cutoff,
-        wetDryMix: store.state.config.wetDryMix,
-        enabled: true,
-        presetId: store.state.config.presetId
-      )
-      config2.id = 1
+      #expect(store.state.config.wetDryMix.isApproximatelyEqual(to: 40.0))
+      #expect(store.state.dirty == true)
 
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced, timeout: .seconds(1)) {
-        $0.config = config2
-        $0.dirty = false
-      }
+      await store.receive(\.saveDebounced) { $0.dirty = false }
 
-      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
-
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
+      expectNoDifference(DelayConfig.with(presetId: 1).map(DelayConfig.Draft.init), store.state.config)
     }
 
     #expect(await device.getTimesChanged() == 3)
@@ -191,21 +175,13 @@ struct DelayEffectTests {
     #expect(store.state.config.enabled == false)
     #expect(store.state.locked.isOn == true)
 
-    await store.send(.enabled(.toggleTapped(true))) {
-      $0.config.enabled = false
-      $0.enabled.isOn = true
-      $0.dirty = false
-    }
+    // While locked, the toggle changes the display but not the per-preset config.
+    await store.send(.enabled(.toggleTapped(true))) { $0.enabled.isOn = true }
+    await store.send(.enabled(.toggleTapped(false))) { $0.enabled.isOn = false }
+    #expect(store.state.config.enabled == false)
+    #expect(store.state.dirty == false)
 
-    await store.send(.enabled(.toggleTapped(false))) {
-      $0.config.enabled = false
-      $0.enabled.isOn = false
-      $0.dirty = false
-    }
-
-    await store.send(.locked(.toggleTapped(false))) {
-      $0.locked.isOn = false
-    }
+    await store.send(.locked(.toggleTapped(false))) { $0.locked.isOn = false }
 
     await store.send(.deinitialize)
 
@@ -217,11 +193,7 @@ struct DelayEffectTests {
     $delayLockEnabled.withLock { $0 = true }
 
     // The global (locked) config comes from preset 1, but preset 2 is the active one.
-    let store = TestStoreOf<DelayEffect>(initialState: .init(presetId: 1, activePresetId: 2)) {
-      DelayEffect()
-    } withDependencies: {
-      $0.delayDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
-    }
+    let store = store(initialState: .init(presetId: 1, activePresetId: 2))
 
     #expect(store.state.config.enabled == true)
     #expect(store.state.dirty == false)
@@ -261,71 +233,23 @@ struct DelayEffectTests {
     #expect(await device.getTimesChanged() == 1)
   }
 
-  @Test(.disabled("FIXME"))
+  @Test
   func presetIdChanged() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-    @Dependency(\.debounceDurations) var debounceDurations
-
     try await initialized { store in
-
       #expect(store.state.config.id == 1)
-      #expect(store.state.dirty == false)
 
       await store.send(\.activePresetIdChanged, 2) {
-        $0.activePresetId = .init(2)
-        $0.config =  .init(
-          time: 1.0,
-          feedback: -70,
-          cutoff: 12000.0,
-          wetDryMix: 100.0,
-          enabled: true,
-          presetId: 2
-        )
-        $0.config.id = 2
+        $0.activePresetId = 2
+        $0.config = DelayConfig.Draft(DelayConfig.with(presetId: 2)!)
       }
+      await store.skipReceivedActions(strict: false)
 
-      #expect(store.state.dirty == false)
-      await store.receive(\.enabled.setValue, true)
-      await store.receive(\.time.setValue, 1.0)
-      await store.receive(\.feedback.setValue, -70.0)
-      await store.receive(\.cutoff.setValue, 12000.0)
-      await store.receive(\.wetDryMix.setValue, 100.0)
-      await store.receive(\.time.title.valueChanged) {
-        $0.time.title.formattedValue = "1"
-        $0.time.title.value = 1.0
-      }
-      await store.receive(\.time.track.valueChanged, 1.0) { $0.time.track.norm = 0.7403626894942439 }
-      await store.receive(\.feedback.title.valueChanged) {
-        $0.feedback.title.formattedValue = "-70"
-        $0.feedback.title.value = -70.0
-      }
-      await store.receive(\.feedback.track.valueChanged, -70.0) { $0.feedback.track.norm = 0.15 }
-      await store.receive(\.cutoff.title.valueChanged) {
-        $0.cutoff.title.formattedValue = "12 000"
-        $0.cutoff.title.value = 12000.0
-      }
-      await store.receive(\.cutoff.track.valueChanged, 12000.0) { $0.cutoff.track.norm = 0.806057750360537 }
-      await store.receive(\.wetDryMix.title.valueChanged) {
-        $0.wetDryMix.title.formattedValue = "100"
-        $0.wetDryMix.title.value = 100.0
-      }
-      await store.receive(\.wetDryMix.track.valueChanged, 100.0) { $0.wetDryMix.track.norm = 1.0 }
-
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
-      // await store.receive(\.updateDebounced)
-
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-//      await store.receive(\.saveDebounced) {
-//        $0.dirty = false
-//      }
-
-      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
-
-      await store.receive(\.time.title.valueDisplayTimerFired) { $0.time.title.formattedValue = "" }
-      await store.receive(\.feedback.title.valueDisplayTimerFired) { $0.feedback.title.formattedValue = "" }
-      await store.receive(\.cutoff.title.valueDisplayTimerFired) { $0.cutoff.title.formattedValue = "" }
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
+      // The controls now show preset 2's settings.
+      #expect(store.state.enabled.isOn == true)
+      #expect(store.state.time.value.isApproximatelyEqual(to: 1.0))
+      #expect(store.state.feedback.value.isApproximatelyEqual(to: -70.0))
+      #expect(store.state.cutoff.value.isApproximatelyEqual(to: 12_000.0))
+      #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 100.0))
     }
 
     #expect(await device.getTimesChanged() == 3)

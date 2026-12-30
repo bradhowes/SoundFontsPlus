@@ -29,16 +29,42 @@ struct ReverbEffectTests {
   fileprivate let theme = Theme()
   fileprivate let device = MockReverbDevice()
 
-  fileprivate func store() -> TestStoreOf<ReverbEffect> {
-    TestStoreOf<ReverbEffect>(initialState: .init()) {
+  /**
+   Create a test store. It is non-exhaustive so that tests only assert end results (config, dirty flag, database
+   contents) and not the internal traffic of the knob and toggle features, which is covered by AUv3Controls tests.
+
+   NOTE: `initialState` must stay an autoclosure so that the state is created inside the test store's dependency context
+   (the state's initializer uses `reverbDevice` and the knob formatters use dependencies).
+   */
+  fileprivate func store(initialState: @autoclosure () -> ReverbEffect.State = .init()) -> TestStoreOf<ReverbEffect> {
+    let store = TestStoreOf<ReverbEffect>(initialState: initialState()) {
       ReverbEffect()
     } withDependencies: {
       $0.reverbDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
     }
+    store.exhaustivity = .off
+    return store
   }
 
   func initialized(_ closure: (_ store: TestStoreOf<ReverbEffect>) async throws -> Void) async throws {
     let store = store()
+    await store.send(\.activePresetIdChanged, 1) {
+      $0.activePresetId = 1
+      $0.config = ReverbConfig.Draft(ReverbConfig.with(presetId: 1)!)
+    }
+    await store.skipReceivedActions(strict: false)
+    #expect(store.state.dirty == false)
+
+    try await closure(store)
+    await store.send(.deinitialize)
+  }
+
+  /// Exhaustive on purpose: documents the control traffic produced when the first preset config is applied.
+  @Test
+  func initialization() async throws {
+    let store = store()
+    store.exhaustivity = .on
+
     await store.send(\.activePresetIdChanged, 1) {
       $0.activePresetId = 1
       $0.config = ReverbConfig.Draft(ReverbConfig.with(presetId: 1)!)
@@ -49,20 +75,9 @@ struct ReverbEffectTests {
     await store.receive(\.wetDryMix.track.valueChanged, 50.0)
     await store.receive(\.wetDryMix.delegate.valueChanged)
 
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-    @Dependency(\.debounceDurations) var debounceDurations
-    await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+    #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
 
-    try await closure(store)
     await store.send(.deinitialize)
-  }
-
-  @Test
-  func initialization() async throws {
-    try await initialized { store in
-      #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
-    }
     #expect(await device.getTimesChanged() == 2)
   }
 
@@ -77,28 +92,17 @@ struct ReverbEffectTests {
       #expect(store.state.config.enabled == true)
 
       await store.send(.enabled(.toggleTapped(false))) {
-        $0.config.presetId = store.state.activePresetId!
         $0.config.enabled = false
-        $0.enabled.isOn = false
         $0.dirty = true
       }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      var config = ReverbConfig.Draft(
-        roomPreset: store.state.config.roomPreset,
-        wetDryMix: store.state.config.wetDryMix,
-        enabled: store.state.config.enabled,
-        presetId: store.state.config.presetId
-      )
-      config.id = 1
-
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced) {
-        $0.config = config
-        $0.dirty = false
-      }
+      await store.receive(\.saveDebounced) { $0.dirty = false }
+
+      expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)
     }
 
     #expect(await device.getTimesChanged() == 3)
@@ -112,73 +116,42 @@ struct ReverbEffectTests {
 
     try await initialized { store in
       #expect(store.state.config.id == 1)
-      #expect(store.state.config.enabled == true)
 
       await store.send(.roomPresetChanged(.cathedral)) {
         $0.config.roomPreset = .cathedral
-        $0.config.presetId = store.state.activePresetId!
         $0.dirty = true
       }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      var config = ReverbConfig.Draft(
-        roomPreset: store.state.config.roomPreset,
-        wetDryMix: store.state.config.wetDryMix,
-        enabled: store.state.config.enabled,
-        presetId: store.state.config.presetId
-      )
-      config.id = 1
-
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced) {
-        $0.config = config
-        $0.dirty = false
-      }
+      await store.receive(\.saveDebounced) { $0.dirty = false }
+
+      expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)
     }
 
     #expect(await device.getTimesChanged() == 3)
   }
 
-  @Test(.disabled("FIXME"))
+  @Test
   func wetDryMix() async throws {
     @Dependency(\.continuousClock) var clock
     let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
-
       await store.send(.wetDryMix(.setValue(40)))
-      await store.receive(\.wetDryMix) {
-        $0.wetDryMix.title.formattedValue = "40"
-        $0.wetDryMix.title.value = 40.0
-      }
-      await store.receive(\.wetDryMix.track.valueChanged, 40.0) {
-        $0.config.wetDryMix = 40.0
-        $0.wetDryMix.track.norm = 0.4
-        $0.dirty = true
-      }
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
-
-      var config2 = ReverbConfig.Draft(
-        roomPreset: store.state.config.roomPreset,
-        wetDryMix: store.state.config.wetDryMix,
-        enabled: store.state.config.enabled,
-        presetId: store.state.config.presetId
-      )
-      config2.id = 1
+      #expect(store.state.config.wetDryMix.isApproximatelyEqual(to: 40.0))
+      #expect(store.state.dirty == true)
 
       await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      await store.receive(\.saveDebounced) {
-        $0.config = config2
-        $0.dirty = false
-      }
+      await store.receive(\.saveDebounced) { $0.dirty = false }
 
-      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
+      expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)
     }
 
     #expect(await device.getTimesChanged() == 3)
@@ -193,21 +166,13 @@ struct ReverbEffectTests {
     #expect(store.state.config.enabled == false)
     #expect(store.state.locked.isOn == true)
 
-    await store.send(.enabled(.toggleTapped(true))) {
-      $0.config.enabled = false
-      $0.enabled.isOn = true
-      $0.dirty = false
-    }
+    // While locked, the toggle changes the display but not the per-preset config.
+    await store.send(.enabled(.toggleTapped(true))) { $0.enabled.isOn = true }
+    await store.send(.enabled(.toggleTapped(false))) { $0.enabled.isOn = false }
+    #expect(store.state.config.enabled == false)
+    #expect(store.state.dirty == false)
 
-    await store.send(.enabled(.toggleTapped(false))) {
-      $0.config.enabled = false
-      $0.enabled.isOn = false
-      $0.dirty = false
-    }
-
-    await store.send(.locked(.toggleTapped(false))) {
-      $0.locked.isOn = false
-    }
+    await store.send(.locked(.toggleTapped(false))) { $0.locked.isOn = false }
 
     #expect(await device.getTimesChanged() == 1)
   }
@@ -217,11 +182,7 @@ struct ReverbEffectTests {
     $reverbLockEnabled.withLock { $0 = true }
 
     // The global (locked) config comes from preset 1, but preset 2 is the active one.
-    let store = TestStoreOf<ReverbEffect>(initialState: .init(presetId: 1, activePresetId: 2)) {
-      ReverbEffect()
-    } withDependencies: {
-      $0.reverbDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
-    }
+    let store = store(initialState: .init(presetId: 1, activePresetId: 2))
 
     #expect(store.state.config.enabled == true)
     #expect(store.state.dirty == false)
@@ -260,50 +221,20 @@ struct ReverbEffectTests {
     #expect(await device.getTimesChanged() == 1)
   }
 
-  @Test(.disabled("FIXME"))
+  @Test
   func presetIdChanged() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-    @Dependency(\.debounceDurations) var debounceDurations
-
     try await initialized { store in
-
       #expect(store.state.config.id == 1)
-      #expect(store.state.dirty == false)
 
       await store.send(\.activePresetIdChanged, 2) {
-        $0.activePresetId = .init(2)
-        $0.config =  .init(
-          roomPreset: .cathedral,
-          wetDryMix: 81.0,
-          enabled: true,
-          presetId: 2
-        )
-        $0.config.id = 2
+        $0.activePresetId = 2
+        $0.config = ReverbConfig.Draft(ReverbConfig.with(presetId: 2)!)
       }
+      await store.skipReceivedActions(strict: false)
 
-      #expect(store.state.dirty == false)
-
-      await store.receive(\.enabled.setValue, true)
-      await store.receive(\.wetDryMix.setValue, 81.0)
-      await store.receive(\.wetDryMix.title.valueChanged) {
-        $0.wetDryMix.title.formattedValue = "81"
-        $0.wetDryMix.title.value = 81.0
-      }
-      await store.receive(\.wetDryMix.track.valueChanged, 81.0) {
-        $0.config.wetDryMix = 81.0
-        $0.wetDryMix.track.norm = 0.81
-        $0.wetDryMix.title.formattedValue = "81"
-      }
-
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
-      // await store.receive(\.updateDebounced)
-
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
-      // await store.receive(\.saveDebounced)
-
-      await testClock.advance(by: .milliseconds(theme.knob.showValueDuration))
-      await store.receive(\.wetDryMix.title.valueDisplayTimerFired) { $0.wetDryMix.title.formattedValue = "" }
+      // The controls now show preset 2's settings.
+      #expect(store.state.enabled.isOn == true)
+      #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 81.0))
     }
 
     #expect(await device.getTimesChanged() == 3)
