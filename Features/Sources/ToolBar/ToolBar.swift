@@ -23,6 +23,7 @@ private let log: Logger = .init(category: "ToolBar")
 @Reducer
 public struct ToolBar {
   public static let temporaryStatusDisplayDuration: Duration = .seconds(1.8)
+  public static let delayBeforeHelpOverlay: Duration = .seconds(0.4)
 
   public enum TemporaryStatus: Equatable {
 
@@ -286,7 +287,11 @@ extension ToolBar {
 
     state.helpInfoRestoration = helpInfoRestoration
 
-    return .run { [hasMoreButton = state.hasMoreButton] send in
+    let hasMoreButton = state.hasMoreButton
+    let delayBeforeHelpOverlay = ToolBar.delayBeforeHelpOverlay
+    let clock = self.clock
+
+    return .run { send in
       if hasMoreButton && !helpInfoRestoration.moreButtonsVisible {
         await send(.showMoreButtonTapped)
       }
@@ -299,7 +304,7 @@ extension ToolBar {
         await send(.tagsListVisibilityButtonTapped)
       }
 
-      try? await Task.sleep(nanoseconds: 400_000_000) // TODO: remove magic constant
+      try? await clock.sleep(for: delayBeforeHelpOverlay)
       await send(.delegate(.helpInfoButtonTapped))
     }
   }
