@@ -66,8 +66,8 @@ public struct AppRoot {
     public var appReview: AppReview.State
     public var delayEffect: DelayEffect.State
     @Presents public var destination: Destination.State?
-    public var fontsAndPresetsSplit: SplitViewReducer.State
-    public var fontsAndTagsSplit: SplitViewReducer.State
+    public var fontsAndPresetsSplit: SplitViewFeature.State
+    public var fontsAndTagsSplit: SplitViewFeature.State
     public var keyboard: Keyboard.State
     public var presetsList: PresetsList.State
     public var reverbEffect: ReverbEffect.State
@@ -89,8 +89,8 @@ public struct AppRoot {
       appReview: AppReview.State? = nil,
       delayEffect: DelayEffect.State? = nil,
       destination: Destination.State? = nil,
-      fontsAndPresetsSplit: SplitViewReducer.State? = nil,
-      fontsAndTagsSplit: SplitViewReducer.State? = nil,
+      fontsAndPresetsSplit: SplitViewFeature.State? = nil,
+      fontsAndTagsSplit: SplitViewFeature.State? = nil,
       keyboard: Keyboard.State? = nil,
       presetsList: PresetsList.State? = nil,
       reverbEffect: ReverbEffect.State? = nil,
@@ -136,7 +136,7 @@ public struct AppRoot {
       log.info("State END")
     }
 
-    static public func makeFontsAndPresetsSplitState() -> SplitViewReducer.State {
+    static public func makeFontsAndPresetsSplitState() -> SplitViewFeature.State {
       @Shared(.fontsAndPresetsSplitPosition) var fontsAndPresetsSplitPosition
       return .init(
         panesVisible: .both,
@@ -144,7 +144,7 @@ public struct AppRoot {
       )
     }
 
-    static public func makeFontsAndTagsSplitState() -> SplitViewReducer.State {
+    static public func makeFontsAndTagsSplitState() -> SplitViewFeature.State {
       @Shared(.fontsAndTagsSplitPosition) var fontsAndTagsSplitPosition
       @Shared(.tagsListVisible) var tagsListVisible
       return .init(
@@ -175,8 +175,8 @@ public struct AppRoot {
     case deinitialize
     case delayEffect(DelayEffect.Action)
     case destination(PresentationAction<Destination.Action>)
-    case fontsAndPresetsSplit(SplitViewReducer.Action)
-    case fontsAndTagsSplit(SplitViewReducer.Action)
+    case fontsAndPresetsSplit(SplitViewFeature.Action)
+    case fontsAndTagsSplit(SplitViewFeature.Action)
     case initialize
     case keyboard(Keyboard.Action)
     case presetsList(PresetsList.Action)
@@ -206,8 +206,8 @@ public struct AppRoot {
 
     Scope(state: \.appReview, action: \.appReview) { AppReview() }
     Scope(state: \.delayEffect, action: \.delayEffect) { DelayEffect() }
-    Scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit) { SplitViewReducer() }
-    Scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit) { SplitViewReducer() }
+    Scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit) { SplitViewFeature() }
+    Scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit) { SplitViewFeature() }
     Scope(state: \.keyboard, action: \.keyboard) { Keyboard() }
     Scope(state: \.presetsList, action: \.presetsList) { PresetsList() }
     Scope(state: \.reverbEffect, action: \.reverbEffect) { ReverbEffect() }
@@ -443,7 +443,7 @@ extension AppRoot {
 
   private func processFontsAndPresetsSplitAction(
     _ state: inout State,
-    action: SplitViewReducer.Action.Delegate
+    action: SplitViewFeature.Action.Delegate
   ) -> Effect<Action> {
     if case .stateChanged(_, let position) = action {
       if position != fontsAndPresetsSplitPosition {
@@ -455,7 +455,7 @@ extension AppRoot {
 
   private func processFontsAndTagsSplitAction(
     _ state: inout State,
-    action: SplitViewReducer.Action.Delegate
+    action: SplitViewFeature.Action.Delegate
   ) -> Effect<Action> {
     if case .stateChanged(let panesVisible, let position) = action {
       let visible = panesVisible.contains(.bottom)

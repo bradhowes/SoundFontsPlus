@@ -46,8 +46,8 @@ public struct AUv3Root {
     public let id: UUID
     public let audioUnit: SF2LibAU
     @Presents public var destination: Destination.State?
-    public var fontsAndPresetsSplit: SplitViewReducer.State
-    public var fontsAndTagsSplit: SplitViewReducer.State
+    public var fontsAndPresetsSplit: SplitViewFeature.State
+    public var fontsAndTagsSplit: SplitViewFeature.State
     public var presetsList: PresetsList.State
     public var soundFontsList: SoundFontsList.State
     public var tagsList: TagsList.State
@@ -59,8 +59,8 @@ public struct AUv3Root {
     public init(
       audioUnit: SF2LibAU,
       destination: Destination.State? = nil,
-      fontsAndPresetsSplit: SplitViewReducer.State? = nil,
-      fontsAndTagsSplit: SplitViewReducer.State? = nil,
+      fontsAndPresetsSplit: SplitViewFeature.State? = nil,
+      fontsAndTagsSplit: SplitViewFeature.State? = nil,
       presetsList: PresetsList.State? = nil,
       soundFontsList: SoundFontsList.State? = nil,
       tagsList: TagsList.State? = nil,
@@ -80,7 +80,7 @@ public struct AUv3Root {
       log.info("State.init END")
     }
 
-    static public func makeFontsAndPresetsSplitState() -> SplitViewReducer.State {
+    static public func makeFontsAndPresetsSplitState() -> SplitViewFeature.State {
       @Shared(.auv3FontsAndPresetsSplitPosition) var auv3FontsAndPresetsSplitPosition
       return .init(
         panesVisible: .both,
@@ -88,7 +88,7 @@ public struct AUv3Root {
       )
     }
 
-    static public func makeFontsAndTagsSplitState() -> SplitViewReducer.State {
+    static public func makeFontsAndTagsSplitState() -> SplitViewFeature.State {
       @Shared(.auv3FontsAndTagsSplitPosition) var auv3FontsAndTagsSplitPosition
       @Shared(.auv3TagsListVisible) var auv3TagsListVisible
       return .init(
@@ -103,8 +103,8 @@ public struct AUv3Root {
     case binding(BindingAction<State>)
     case deinitialize
     case destination(PresentationAction<Destination.Action>)
-    case fontsAndPresetsSplit(SplitViewReducer.Action)
-    case fontsAndTagsSplit(SplitViewReducer.Action)
+    case fontsAndPresetsSplit(SplitViewFeature.Action)
+    case fontsAndTagsSplit(SplitViewFeature.Action)
     case fullStateChanged
     case initialize
     case lastPresetLoadFinished
@@ -125,8 +125,8 @@ public struct AUv3Root {
   public var body: some ReducerOf<Self> {
     BindingReducer()
 
-    Scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit) { SplitViewReducer() }
-    Scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit) { SplitViewReducer() }
+    Scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit) { SplitViewFeature() }
+    Scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit) { SplitViewFeature() }
     Scope(state: \.presetsList, action: \.presetsList) { PresetsList() }
     Scope(state: \.soundFontsList, action: \.soundFontsList) { SoundFontsList() }
     Scope(state: \.tagsList, action: \.tagsList) { TagsList() }
@@ -356,7 +356,7 @@ extension AUv3Root {
     return .send(.presetsList(.presetSourceChanged(presetSource)))
   }
 
-  private func processFontsAndPresetsSplitAction(_ state: inout State, action: SplitViewReducer.Action.Delegate) -> Effect<Action> {
+  private func processFontsAndPresetsSplitAction(_ state: inout State, action: SplitViewFeature.Action.Delegate) -> Effect<Action> {
     if case .stateChanged(_, let position) = action {
       if position != auv3FontsAndPresetsSplitPosition {
         log.info("processFontsAndPresetsSplitAction - position: \(position, privacy: .public)")
@@ -367,7 +367,7 @@ extension AUv3Root {
     return .none
   }
 
-  private func processFontsAndTagsSplitAction(_ state: inout State, action: SplitViewReducer.Action.Delegate) -> Effect<Action> {
+  private func processFontsAndTagsSplitAction(_ state: inout State, action: SplitViewFeature.Action.Delegate) -> Effect<Action> {
     if case .stateChanged(let panesVisible, let position) = action {
       let visible = panesVisible.contains(.bottom)
       if visible != auv3TagsListVisible {
