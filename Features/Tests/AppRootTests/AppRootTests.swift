@@ -403,7 +403,7 @@ struct AppRootTests {
       await store.receive(\.appReview.ask)
       await store.receive(\.presetsList.updateFetchAllQuery)
       await store.receive(\.toolBar.activePresetIdChanged, 1)
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: PresetInfo.visible(for: 1), showActive: false))
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: PresetInfo.visible(for: 1), showActive: false))
     }
   }
 
@@ -534,7 +534,11 @@ struct AppRootTests {
     #expect(isAUv3 == false)
   }
 
-  @Test
+  @Test(
+    .dependencies {
+      $0.continuousClock = .immediate
+    }
+  )
   func helpInfoButtonTapped() async throws {
     try await initialized { store in
       await store.send(\.toolBar.helpInfoButtonTapped) {
@@ -568,7 +572,11 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(
+    .dependencies {
+      $0.continuousClock = .immediate
+    }
+  )
   func helpInfoSelectionChanged() async throws {
     try await initialized { store in
       // Begin showing help info
@@ -642,7 +650,7 @@ struct AppRootTests {
       }
       await store.receive(\.volumeMonitor.delegate.reasonChanged, .noActivePreset) { $0.toastState = .noActivePreset }
       await store.receive(\.keyboard.outputVolumeStateChanged, .muted) { $0.keyboard.muted = true }
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: [], showActive: true)) {
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: true)) {
         $0.presetsList.presets = []
         $0.presetsList.sections = [
           PresetsListSection.State(id: 0, title: "Presets", indexKey: "", presets: [])

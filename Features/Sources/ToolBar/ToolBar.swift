@@ -57,7 +57,7 @@ public struct ToolBar {
     public var activeVoiceCount: Int
     public var editingPresetVisibility: Bool
     @ObservationStateIgnored
-    @Shared(.effectsPanelVisible) public var effectsPanelVisible: Bool
+    @Shared(.effectsPanelVisible) public var effectsPanelVisible
     public var fileImporter: FileImporter.State
     public var highestKey: Note
     @ObservationStateIgnored
@@ -117,13 +117,8 @@ public struct ToolBar {
       self.isAUv3 = isAUv3
       self._tagsListVisible = isAUv3 ? Shared(.auv3TagsListVisible) : Shared(.tagsListVisible)
 
-      if let effectsPanelVisible {
-        self.$effectsPanelVisible.withLock { $0 = effectsPanelVisible }
-      }
-
-      if let tagsListVisible {
-        setTagsListVisible(tagsListVisible)
-      }
+      self.$effectsPanelVisible.withLock { $0 = effectsPanelVisible ?? false }
+      setTagsListVisible(tagsListVisible ?? false)
     }
 
     public func setTagsListVisible(_ value: Bool) {

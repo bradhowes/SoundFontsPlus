@@ -86,6 +86,16 @@ public struct PresetsList {
     }
   }
 
+  public struct SourceUpdate: Equatable {
+    public let presets: [PresetInfo]
+    public let showActive: Bool
+
+    public init(presets: [PresetInfo], showActive: Bool) {
+      self.presets = presets
+      self.showActive = showActive
+    }
+  }
+
   public enum Action: BindableAction {
     case binding(BindingAction<State>)
     case cancelSearchButtonTapped
@@ -98,7 +108,7 @@ public struct PresetsList {
     case fullStateChanged(SoundFont.ID, Preset.ID)
     case initialize
     case presetSourceChanged(PresetSource?)
-    case rowsSourceUpdated(source: [PresetInfo], showActive: Bool)
+    case rowsSourceUpdated(SourceUpdate)
     case searchTextChanged(String)
     case sections(IdentifiedActionOf<PresetsListSection>)
     case sectionHeaderIndexTapped(String)
@@ -142,8 +152,7 @@ public struct PresetsList {
       case let .fullStateChanged(soundFontId, presetId): fullStateChanged(&state, soundFontId: soundFontId, presetId: presetId)
       case .initialize: initialize(&state)
       case .presetSourceChanged(let presetSource): presetSourceChanged(&state, presetSource: presetSource)
-      case let .rowsSourceUpdated(source: presets, showActive: showActive):
-        rowsSourceUpdated(&state, presets: presets, showActive: showActive)
+      case .rowsSourceUpdated(let sourceUpdate): rowsSourceUpdated(&state, sourceUpdate: sourceUpdate)
       case .searchTextChanged(let value): searchTextChanged(&state, searchText: value)
       case let .sections(.element(id: sectionId, action: .delegate(action))):
         processSectionAction(&state, sectionId: sectionId, action: action)
@@ -372,10 +381,10 @@ extension PresetsList {
     }
   }
 
-  private func rowsSourceUpdated(_ state: inout State, presets: [PresetInfo], showActive: Bool) -> Effect<Action> {
-    log.info("rowsSourceUpdated BEGIN - presets.count: \(presets.count, privacy: .public) showActive: \(showActive, privacy: .public)")
-    state.presets = presets
-    if showActive, let activePresetId = state.activePresetId {
+  private func rowsSourceUpdated(_ state: inout State, sourceUpdate: SourceUpdate) -> Effect<Action> {
+    log.info("rowsSourceUpdated BEGIN")
+    state.presets = sourceUpdate.presets
+    if sourceUpdate.showActive, let activePresetId = state.activePresetId {
       state.scrollToTarget = .preset(activePresetId)
     }
     log.info("rowsSourceUpdated END")
@@ -456,7 +465,7 @@ extension PresetsList {
       for try await source in $presets.publisher.values.removeDuplicates() {
         if Task.isCancelled { break }
         log.info("updateFetchAllQuery - detected change showActive: \(showActive)")
-        await send(.rowsSourceUpdated(source: source, showActive: showActive))
+        await send(.rowsSourceUpdated(.init(presets: source, showActive: showActive)))
         showActive = false
       }
       log.info("updateFetchAllQuery END - source iteration terminated")

@@ -66,7 +66,7 @@ struct PresetsListTests {
     await store.send(.initialize)
     let presets = PresetInfo.visible(for: 1)
     #expect(!presets.isEmpty)
-    await store.receive(.rowsSourceUpdated(source: presets, showActive: false))
+    await store.receive(\.rowsSourceUpdated, .init(presets: presets, showActive: false))
 
     try await closure(store, presets)
 
@@ -78,7 +78,7 @@ struct PresetsListTests {
   func initializeWithNoSoundFontId() async throws {
     let store = try setup(activeSoundFontId: nil, selectedSoundFontId: nil)
     await store.send(.initialize)
-    await store.receive(.rowsSourceUpdated(source: [], showActive: false))
+    await store.receive(\.rowsSourceUpdated, .init(presets: [], showActive: false))
     #expect(store.state.sections.count == 1)
     await store.send(.deinitialize)
     await store.finish()
@@ -96,7 +96,7 @@ struct PresetsListTests {
         $0.presetSource = .active(2)
       }
       let presets = PresetInfo.visible(for: 2)
-      await store.receive(.rowsSourceUpdated(source: presets, showActive: true)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: presets, showActive: true)) {
         $0.presets = presets
         $0.sections = [
           .init(
@@ -248,7 +248,7 @@ struct PresetsListTests {
       }
 
       let presets = PresetInfo.visible(for: 2)
-      await store.receive(.rowsSourceUpdated(source: presets, showActive: true)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: presets, showActive: true)) {
         $0.presets = presets
         $0.sections = [
           .init(
@@ -320,7 +320,7 @@ struct PresetsListTests {
       await store.receive(\.showPresetDelayed, 13)
 
       let presets = PresetInfo.visible(for: 1)
-      await store.receive(.rowsSourceUpdated(source: presets, showActive: false)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: presets, showActive: false)) {
         $0.presets = presets
         $0.sections = [
           .init(
@@ -387,7 +387,7 @@ struct PresetsListTests {
         print("--", p)
       }
 
-      await store.receive(.rowsSourceUpdated(source: presetInfos, showActive: false)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: presetInfos, showActive: false)) {
         $0.presets = presetInfos
         $0.sections = [
           .init(
@@ -437,7 +437,7 @@ struct PresetsListTests {
       updated = PresetInfo.visible(for: 1)
       #expect(updated[favoriteIndex].kind == .preset)
 
-      await store.receive(.rowsSourceUpdated(source: updated, showActive: false)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: updated, showActive: false)) {
         $0.presets = updated
         $0.sections = [
           .init(
@@ -544,7 +544,7 @@ struct PresetsListTests {
       }
 
       updated.remove(atOffsets: [1])
-      await store.receive(.rowsSourceUpdated(source: updated, showActive: false)) {
+      await store.receive(\.rowsSourceUpdated, .init(presets: updated, showActive: false)) {
         $0.presets = updated
         $0.sections = [
           .init(
@@ -639,6 +639,23 @@ struct PresetsListTests {
       withSnapshotTesting(record: .failed) {
         TestSupport.assertSnapshot(matching: PresetsListView.preview)
       }
+    }
+  }
+}
+
+// Test-only conformance so `store.receive(\.delegate, .edit(...))` can compare payloads. Synthesis is not available
+// outside the defining module, so each case is compared explicitly.
+extension PresetsList.Action.Delegate: Equatable {
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    switch (lhs, rhs) {
+    case let (.activePresetIdChanged(lhs), .activePresetIdChanged(rhs)):
+      lhs == rhs
+    case let (.edit(lhsSectionId, lhsPreset), .edit(rhsSectionId, rhsPreset)):
+      lhsSectionId == rhsSectionId && lhsPreset == rhsPreset
+    case let (.missingSoundFontDetected(lhs), .missingSoundFontDetected(rhs)):
+      lhs == rhs
+    case (.activePresetIdChanged, _), (.edit, _), (.missingSoundFontDetected, _):
+      false
     }
   }
 }

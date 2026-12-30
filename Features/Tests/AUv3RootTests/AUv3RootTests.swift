@@ -161,7 +161,7 @@ struct AUv3RootTests {
       }
 
       await store.receive(\.presetsList.updateFetchAllQuery)
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: [], showActive: false))
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
     }
   }
 
@@ -175,7 +175,7 @@ struct AUv3RootTests {
         $0.destination = nil
       }
       await store.receive(\.presetsList.updateFetchAllQuery)
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: [], showActive: false))
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
     }
   }
 
@@ -184,10 +184,10 @@ struct AUv3RootTests {
     try await initialized { store in
       await store.send(\.toolBar.delegate.editingPresetVisibilityChanged, true)
       await store.receive(\.presetsList.editingVisibilityChanged, true) { $0.presetsList.editingVisibility = true }
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: [], showActive: false))
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
       await store.send(\.toolBar.delegate.editingPresetVisibilityChanged, false)
       await store.receive(\.presetsList.editingVisibilityChanged, false) { $0.presetsList.editingVisibility = false }
-      await store.receive(\.presetsList, .rowsSourceUpdated(source: [], showActive: false))
+      await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
     }
   }
 
