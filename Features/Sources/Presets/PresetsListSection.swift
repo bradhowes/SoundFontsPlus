@@ -72,12 +72,12 @@ public struct PresetsListSection {
     }
   }
 
-  public enum Action: Equatable {
+  public enum Action {
     case delegate(Delegate)
     case rows(IdentifiedActionOf<PresetButton>)
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case createFavoriteTapped(Preset.ID)
       case deleteFavoriteTapped(Preset.ID)
       case editPresetTapped(Preset.ID)

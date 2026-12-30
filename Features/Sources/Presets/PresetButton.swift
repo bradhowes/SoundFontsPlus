@@ -29,12 +29,12 @@ public struct PresetButton {
     }
   }
 
-  public enum Action: Equatable {
+  public enum Action {
     case delegate(Delegate)
     case toggleVisibility
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case createFavoriteTapped(Preset.ID)
       case deleteFavoriteTapped(Preset.ID)
       case editPresetTapped(Preset.ID)

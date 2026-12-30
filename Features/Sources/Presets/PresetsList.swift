@@ -86,7 +86,7 @@ public struct PresetsList {
     }
   }
 
-  public enum Action: BindableAction, Equatable {
+  public enum Action: BindableAction {
     case binding(BindingAction<State>)
     case cancelSearchButtonTapped
     case clearScrollToTarget
@@ -107,7 +107,7 @@ public struct PresetsList {
     case updateFetchAllQuery
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case activePresetIdChanged(Preset.ID?)
       case edit(sectionId: PresetsListSection.State.ID, preset: Preset)
       case missingSoundFontDetected(SoundFont.ID)
