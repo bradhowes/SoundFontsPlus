@@ -67,8 +67,8 @@ public struct AUv3Root {
       toolBar: ToolBar.State? = nil,
     ) {
       log.info("State.init BEGIN")
-
-      self.id = UUID()
+      @Dependency(\.uuid) var uuid
+      self.id = uuid()
       self.audioUnit = audioUnit
       self.fontsAndPresetsSplit = fontsAndPresetsSplit ?? Self.makeFontsAndPresetsSplitState()
       self.fontsAndTagsSplit = fontsAndTagsSplit ?? Self.makeFontsAndTagsSplitState()

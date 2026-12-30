@@ -72,6 +72,7 @@ public struct SoundFontButton {
   public init() {}
 
   @Dependency(\.continuousClock) var clock
+  @Dependency(\.fileManager) var fileManager
 
   public var body: some ReducerOf<Self> {
     Reduce<State, Action> { state, action in
@@ -116,7 +117,7 @@ extension SoundFontButton {
     guard let bookmark = try? Bookmark.from(data: state.soundFontInfo.location) else { return .none }
     state.statusInfoTag = .cloudIsDownloading
     bookmark.url.withSecurityScoping { url in
-      try FileManager.default.startDownloadingUbiquitousItem(at: url)
+      try fileManager.startDownloadingUbiquitousItem(url)
     }
     return .none
   }
