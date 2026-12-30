@@ -70,10 +70,7 @@ struct ReverbEffectTests {
       $0.config = ReverbConfig.Draft(ReverbConfig.with(presetId: 1)!)
     }
     await store.receive(\.enabled.setValue, true) { $0.enabled.isOn = true }
-    await store.receive(\.wetDryMix.setValueSilently, 50.0)
-    await store.receive(\.wetDryMix.title.valueChanged) { $0.wetDryMix.title.formattedValue = "50" }
-    await store.receive(\.wetDryMix.track.valueChanged, 50.0)
-    await store.receive(\.wetDryMix.delegate.valueChanged)
+    await store.receive(\.wetDryMix.setValueSilently, 50.0) { $0.wetDryMix.title.formattedValue = "50" }
 
     #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
 
@@ -141,7 +138,7 @@ struct ReverbEffectTests {
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
-      await store.send(.wetDryMix(.setValue(40)))
+      await store.send(.wetDryMix(.editorDismissed("40")))
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)

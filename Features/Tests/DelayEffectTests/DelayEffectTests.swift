@@ -69,41 +69,18 @@ struct DelayEffectTests {
       $0.config = DelayConfig.Draft(DelayConfig.with(presetId: 1)!)
     }
     await store.receive(\.enabled.setValue, true) { $0.enabled.isOn = true }
-    await store.receive(\.time.setValueSilently, 0.5)
-    await store.receive(\.feedback.setValueSilently, 80.0)
-    await store.receive(\.cutoff.setValueSilently, 8000.0)
-    await store.receive(\.wetDryMix.setValueSilently, 50.0)
-    await store.receive(\.time.title.valueChanged) {
-      $0.time.title.formattedValue = "0,5"
-      $0.time.title.value = 0.5
-    }
-    await store.receive(\.time.track.valueChanged, 0.5)
-    await store.receive(\.feedback.title.valueChanged) {
+    await store.receive(\.time.setValueSilently, 0.5) { $0.time.title.formattedValue = "0,5" }
+    await store.receive(\.feedback.setValueSilently, 80.0) {
       $0.feedback.title.formattedValue = "80"
       $0.feedback.title.value = 80.0
-    }
-    await store.receive(\.feedback.track.valueChanged, 80.0) {
-      $0.config.feedback = 80.0
       $0.feedback.track.norm = 0.9
     }
-    await store.receive(\.cutoff.title.valueChanged) {
+    await store.receive(\.cutoff.setValueSilently, 8000.0) {
       $0.cutoff.title.formattedValue = "8 000"
       $0.cutoff.title.value = 8000.0
-    }
-    await store.receive(\.cutoff.track.valueChanged, 8000.0) {
-      $0.config.cutoff = 8000.0
       $0.cutoff.track.norm = 0.6625027172679943
     }
-    await store.receive(\.wetDryMix.title.valueChanged) {
-      $0.wetDryMix.title.formattedValue = "50"
-      $0.wetDryMix.title.value = 50.0
-    }
-    await store.receive(\.wetDryMix.track.valueChanged, 50.0)
-
-    await store.receive(\.time.delegate.valueChanged)
-    await store.receive(\.feedback.delegate.valueChanged)
-    await store.receive(\.cutoff.delegate.valueChanged)
-    await store.receive(\.wetDryMix.delegate.valueChanged)
+    await store.receive(\.wetDryMix.setValueSilently, 50.0) { $0.wetDryMix.title.formattedValue = "50" }
 
     #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
 
@@ -149,7 +126,7 @@ struct DelayEffectTests {
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
-      await store.send(.wetDryMix(.setValue(40)))
+      await store.send(.wetDryMix(.editorDismissed("40")))
 
       await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
