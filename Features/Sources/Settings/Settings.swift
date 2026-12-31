@@ -73,6 +73,31 @@ public struct Settings {
     }
   }
 
+  public struct SharedStateAttributes: Equatable {
+    @Shared(.backgroundProcessing) public var backgroundProcessing
+    @Shared(.duckOtherApps) public var duckOtherApps
+    @Shared(.favoritesOnTop) public var favoritesOnTop
+    @Shared(.favoriteSymbolName) public var favoriteSymbolName
+    @Shared(.hideBuiltinFonts) public var hideBuiltinFonts
+    @Shared(.hideEmptyTags) public var hideEmptyTags
+    @Shared(.keyboardSlides) public var keyboardSlides
+    @Shared(.keyLabels) public var keyLabels
+    @Shared(.midiAutoConnect) public var midiAutoConnect
+    @Shared(.midiChannel) public var midiChannel
+    @Shared(.mixWithOtherApps) public var mixWithOtherApps
+    @Shared(.pitchBendRange) public var pitchBendRange
+    @Shared(.playSoundOnPresetChange) public var playSoundOnPresetChange
+    @Shared(.showActiveVoiceCount) public var showActiveVoiceCount
+    @Shared(.showKeyNotes) public var showKeyNotes
+    @Shared(.showMIDINotesOnKeyboard) public var showMIDINotesOnKeyboard
+    @Shared(.showMIDITrafficIndicator) public var showMIDITrafficIndicator
+    @Shared(.showOnlyFavorites) public var showOnlyFavorites
+    @Shared(.showPresetIndexView) public var showPresetIndexView
+    @Shared(.showSolfegeTags) public var showSolfegeTags
+    @Shared(.sortPresetsByName) public var sortPresetsByName
+    @Shared(.starFavoriteNames) public var starFavoriteNames
+  }
+
   @ObservableState
   public struct State: Equatable {
     public var path = StackState<Path.State>()
@@ -90,49 +115,7 @@ public struct Settings {
     public let hasMIDI: Bool
 
     @ObservationStateIgnored
-    @Shared(.backgroundProcessing) public var backgroundProcessing
-    @ObservationStateIgnored
-    @Shared(.duckOtherApps) public var duckOtherApps
-    @ObservationStateIgnored
-    @Shared(.favoritesOnTop) public var favoritesOnTop
-    @ObservationStateIgnored
-    @Shared(.favoriteSymbolName) public var favoriteSymbolName
-    @ObservationStateIgnored
-    @Shared(.hideBuiltinFonts) public var hideBuiltinFonts
-    @ObservationStateIgnored
-    @Shared(.hideEmptyTags) public var hideEmptyTags
-    @ObservationStateIgnored
-    @Shared(.keyboardSlides) public var keyboardSlides
-    @ObservationStateIgnored
-    @Shared(.keyLabels) public var keyLabels
-    @ObservationStateIgnored
-    @Shared(.midiAutoConnect) public var midiAutoConnect
-    @ObservationStateIgnored
-    @Shared(.midiChannel) public var midiChannel
-    @ObservationStateIgnored
-    @Shared(.mixWithOtherApps) public var mixWithOtherApps
-    @ObservationStateIgnored
-    @Shared(.pitchBendRange) public var pitchBendRange
-    @ObservationStateIgnored
-    @Shared(.playSoundOnPresetChange) public var playSoundOnPresetChange
-    @ObservationStateIgnored
-    @Shared(.showActiveVoiceCount) public var showActiveVoiceCount
-    @ObservationStateIgnored
-    @Shared(.showKeyNotes) public var showKeyNotes
-    @ObservationStateIgnored
-    @Shared(.showMIDINotesOnKeyboard) public var showMIDINotesOnKeyboard
-    @ObservationStateIgnored
-    @Shared(.showMIDITrafficIndicator) public var showMIDITrafficIndicator
-    @ObservationStateIgnored
-    @Shared(.showOnlyFavorites) public var showOnlyFavorites
-    @ObservationStateIgnored
-    @Shared(.showPresetIndexView) public var showPresetIndexView
-    @ObservationStateIgnored
-    @Shared(.showSolfegeTags) public var showSolfegeTags
-    @ObservationStateIgnored
-    @Shared(.sortPresetsByName) public var sortPresetsByName
-    @ObservationStateIgnored
-    @Shared(.starFavoriteNames) public var starFavoriteNames
+    public var sharedState: SharedStateAttributes
 
     public init(
       path: StackState<Path.State> = .init(),
@@ -158,7 +141,7 @@ public struct Settings {
       @Shared(.disableIdleTimer) var disableIdleTimer
       self.disableIdleTimer = disableIdleTimer
       self.hasMIDI = midi != nil
-
+      self.sharedState = .init()
       self.midiDevicesConnected = makeConnectedString()
     }
 
@@ -209,12 +192,12 @@ public struct Settings {
 
   public var body: some ReducerOf<Self> {
     BindingReducer()
-      .onChange(of: \.mixWithOtherApps) { [audioSession] _, _ in
+      .onChange(of: \.sharedState.mixWithOtherApps) { [audioSession] _, _ in
         return .run { _ in
           _ = await audioSession.restart()
         }
       }
-      .onChange(of: \.duckOtherApps) { [audioSession] _, _ in
+      .onChange(of: \.sharedState.duckOtherApps) { [audioSession] _, _ in
         return .run { _ in
           _ = await audioSession.restart()
         }
@@ -248,7 +231,7 @@ public struct Settings {
       case .path(.popFrom(let id)): pathPopFrom(&state, id: id)
       case .path: .none
       case .reviewAppTapped: .none
-      case let .tuning(.delegate(.tuningChanged(enabled, frequency))): tuningChanged(&state, enabled: enabled, frequency: frequency)
+      case .tuning(.delegate(.tuningChanged(let change))): tuningChanged(&state, change: change)
       case .tuning: .none
       }
     }
@@ -358,11 +341,11 @@ extension Settings {
     return .none
   }
 
-  private func tuningChanged(_ state: inout State, enabled: Bool, frequency: Double) -> Effect<Action> {
+  private func tuningChanged(_ state: inout State, change: Tuning.TuningChange) -> Effect<Action> {
     @Shared(.globalTuningEnabled) var globalTuningEnabled
     @Shared(.globalTuningFrequency) var globalTuningFrequency
-    $globalTuningEnabled.withLock { $0 = enabled }
-    $globalTuningFrequency.withLock { $0 = frequency }
+    $globalTuningEnabled.withLock { $0 = change.enabled }
+    $globalTuningFrequency.withLock { $0 = change.frequency }
     return .none
   }
 

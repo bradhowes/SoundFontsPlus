@@ -76,6 +76,16 @@ public struct Tuning {
     }
   }
 
+  public struct TuningChange {
+    public let enabled: Bool
+    public let frequency: Double
+
+    public init(enabled: Bool, frequency: Double) {
+      self.enabled = enabled
+      self.frequency = frequency
+    }
+  }
+
   public enum Action: BindableAction {
     case binding(BindingAction<State>)
     case delegate(Delegate)
@@ -86,7 +96,7 @@ public struct Tuning {
 
     @CasePathable
     public enum Delegate {
-      case tuningChanged(enabled: Bool, frequency: Double)
+      case tuningChanged(TuningChange)
     }
   }
 
@@ -97,7 +107,7 @@ public struct Tuning {
     Reduce { state, action in
       switch action {
       case .binding(\.cents): setCents(&state, cents: state.cents)
-      case .binding(\.enabled): .send(.delegate(.tuningChanged(enabled: state.enabled, frequency: state.frequency)))
+      case .binding(\.enabled): .send(.delegate(.tuningChanged(.init(enabled: state.enabled, frequency: state.frequency))))
       case .binding(\.frequency): setFrequency(&state, frequency: state.frequency)
       case .centsSubmitted: setCents(&state, cents: state.cents)
       case .frequencySubmitted: setFrequency(&state, frequency: state.frequency)
@@ -113,12 +123,12 @@ extension Tuning {
 
   private func setCents(_ state: inout State, cents: Int) -> Effect<Action> {
     state.setCents(cents)
-    return .send(.delegate(.tuningChanged(enabled: state.enabled, frequency: state.frequency)))
+    return .send(.delegate(.tuningChanged(.init(enabled: state.enabled, frequency: state.frequency))))
   }
 
   private func setFrequency(_ state: inout State, frequency: Double) -> Effect<Action> {
     state.setFrequency(frequency)
-    return .send(.delegate(.tuningChanged(enabled: state.enabled, frequency: state.frequency)))
+    return .send(.delegate(.tuningChanged(.init(enabled: state.enabled, frequency: state.frequency))))
   }
 }
 

@@ -53,8 +53,8 @@ public struct SettingsView: View {
         .formStyle(.grouped)
         .circledCheckMarkToggleStyle()
         .onPreferenceChange(SettingsSectionPositionKey.self) { positions in
-          // Originally moved to reducer, but that caused runtime warnings when the view was dismissed, apparently due to queued
-          // preference change events.
+          // Originally moved to reducer, but that caused runtime warnings when the view was dismissed, apparently due to
+          // queued preference change events.
           let update = positions
             .sorted { $0.value < $1.value }
             .first?.key
@@ -144,7 +144,7 @@ private struct PresetsSection: View {
 
   var body: some View {
     SettingsSection(id: .presets) {
-      @Binding(store.$favoritesOnTop) var favoritesOnTop
+      @Binding(store.sharedState.$favoritesOnTop) var favoritesOnTop
       Toggle(isOn: $favoritesOnTop) {
         toggleInfo("Favorites on top") {
 """
@@ -152,7 +152,7 @@ When enabled, favorites appear before presets. Otherwise, they appear after the 
 """
         }
       }
-      @Binding(store.$showOnlyFavorites) var showOnlyFavorites
+      @Binding(store.sharedState.$showOnlyFavorites) var showOnlyFavorites
       Toggle(isOn: $showOnlyFavorites) {
         toggleInfo("Show only favorites") {
 """
@@ -160,15 +160,15 @@ When enabled, only favorites will appear in the preset list.
 """
         }
       }
-      @Binding(store.$starFavoriteNames) var starFavoriteNames
+      @Binding(store.sharedState.$starFavoriteNames) var starFavoriteNames
       Toggle(isOn: $starFavoriteNames) {
-        toggleInfo("Show \(Image(systemName: store.favoriteSymbolName)) in favorites") {
+        toggleInfo("Show \(Image(systemName: store.sharedState.favoriteSymbolName)) in favorites") {
 """
-When enabled, prefix favorite names with a \(Image(systemName: store.favoriteSymbolName)).
+When enabled, prefix favorite names with a \(Image(systemName: store.sharedState.favoriteSymbolName)).
 """
         }
       }
-      @Binding(store.$sortPresetsByName) var sortPresetsByName
+      @Binding(store.sharedState.$sortPresetsByName) var sortPresetsByName
       Toggle(isOn: $sortPresetsByName) {
         toggleInfo("Sort presets by name") {
 """
@@ -176,7 +176,7 @@ When enabled, order presets by their name. Otherwise, order them by their index 
 """
         }
       }
-      @Binding(store.$playSoundOnPresetChange) var playSoundOnPresetChange
+      @Binding(store.sharedState.$playSoundOnPresetChange) var playSoundOnPresetChange
       Toggle(isOn: $playSoundOnPresetChange) {
         toggleInfo("Play sound on preset change") {
 """
@@ -184,7 +184,7 @@ When enabled, changing a preset will play a short note in the synthesizer using 
 """
         }
       }
-      @Binding(store.$showPresetIndexView) var showPresetIndexView
+      @Binding(store.sharedState.$showPresetIndexView) var showPresetIndexView
       Toggle(isOn: $showPresetIndexView) {
         toggleInfo("Show preset index strip") {
 """
@@ -203,7 +203,7 @@ private struct KeyboardSection: View {
 
   var body: some View {
     SettingsSection(id: .keys) {
-      @Binding(store.$keyLabels) var keyLabels
+      @Binding(store.sharedState.$keyLabels) var keyLabels
       VStack(alignment: .leading) {
         HStack {
           Text("Labels")
@@ -220,7 +220,7 @@ private struct KeyboardSection: View {
         Text("Which keys display a MIDI note label.")
           .font(.settingsDescription)
       }
-      @Binding(store.$showKeyNotes) var showKeyNotes
+      @Binding(store.sharedState.$showKeyNotes) var showKeyNotes
       Toggle(isOn: $showKeyNotes) {
         toggleInfo("Show key note in toolbar") {
 """
@@ -228,7 +228,7 @@ The MIDI note label will briefly appear in the toolbar when a key is touched.
 """
         }
       }
-      @Binding(store.$showSolfegeTags) var showSolfegeTags
+      @Binding(store.sharedState.$showSolfegeTags) var showSolfegeTags
       Toggle(isOn: $showSolfegeTags) {
         toggleInfo("Show solfège tag in toolbar") {
           """
@@ -236,7 +236,7 @@ The solfège tag for a note will briefly appear in the toolbar when a key is tou
 """
         }
       }
-      @Binding(store.$keyboardSlides) var keyboardSlides
+      @Binding(store.sharedState.$keyboardSlides) var keyboardSlides
       Toggle(isOn: $keyboardSlides) {
         toggleInfo("Keyboard slides with touch") {
 """
@@ -272,25 +272,26 @@ private struct MIDISection: View {
         HStack {
           Text("Channel")
           Spacer()
-          Text(store.midiChannel == -1 ? "Any" : "\(store.midiChannel + 1)")
+          Text(store.sharedState.midiChannel == -1 ? "Any" : "\(store.sharedState.midiChannel + 1)")
           Spacer()
-          @Binding(store.$midiChannel) var midiChannel
+          @Binding(store.sharedState.$midiChannel) var midiChannel
           Stepper("", value: $midiChannel, in: -1...15)
             .labelsHidden()
         }
         Text(
-          store.midiChannel == -1
+          store.sharedState.midiChannel == -1
           ? """
 Process any traffic regardless of MIDI channel.
 Change to limit traffic to a specific channel.
 """
           : """
-Only process traffic on MIDI channel \(store.midiChannel + 1).
+Only process traffic on MIDI channel \(store.sharedState.midiChannel + 1).
 Adjust to change channel or decrement completely to allow any channel traffic. A MIDI traffic indicator will flash green if
 the MIDI traffic arrives over accepting MIDI channel. Otherwise it will flash yellow.
 """
         )
         .font(.settingsDescription)
+        .animation(.smooth, value: store.sharedState.midiChannel)
       }
       HStack {
         Spacer()
@@ -302,7 +303,7 @@ the MIDI traffic arrives over accepting MIDI channel. Otherwise it will flash ye
         }
         Spacer()
       }
-      @Binding(store.$midiAutoConnect) var midiAutoConnect
+      @Binding(store.sharedState.$midiAutoConnect) var midiAutoConnect
       Toggle(isOn: $midiAutoConnect) {
         toggleInfo("New devices will auto-connect") {
 """
@@ -311,7 +312,7 @@ device using the button above.
 """
         }
       }
-      @Binding(store.$showMIDITrafficIndicator) var showMIDITrafficIndicator
+      @Binding(store.sharedState.$showMIDITrafficIndicator) var showMIDITrafficIndicator
       Toggle(isOn: $showMIDITrafficIndicator) {
         toggleInfo("Show MIDI activity indicator in toolbar") {
 """
@@ -320,7 +321,7 @@ ignored traffic will flash amber.
 """
         }
       }
-      @Binding(store.$showMIDINotesOnKeyboard) var showMIDINotesOnKeyboard
+      @Binding(store.sharedState.$showMIDINotesOnKeyboard) var showMIDINotesOnKeyboard
       Toggle(isOn: $showMIDINotesOnKeyboard) {
         toggleInfo("Show MIDI note activity on keyboard") {
 """
@@ -343,9 +344,9 @@ active preset.
         HStack {
           Text("Pitch bend range (semitones)")
           Spacer()
-          Text("\(store.pitchBendRange)")
+          Text("\(store.sharedState.pitchBendRange)")
           Spacer()
-          @Binding(store.$pitchBendRange) var pitchBendRange
+          @Binding(store.sharedState.$pitchBendRange) var pitchBendRange
           Stepper("", value: $pitchBendRange, in: 1...24)
             .labelsHidden()
         }
@@ -373,6 +374,7 @@ as 2 octaves (24 semitones).
         Spacer()
       }
       .buttonStyle(.borderless) // !!! keep from activating entire row and *both* buttons when one is touched
+      .animation(.smooth, value: store.sharedState.midiChannel)
     }
     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
   }
@@ -405,7 +407,7 @@ Disable to link directly to files in iCloud or on external drives.
             }
           }
         }
-        @Binding(store.$hideEmptyTags) var hideEmptyTags
+        @Binding(store.sharedState.$hideEmptyTags) var hideEmptyTags
         Toggle(isOn: $hideEmptyTags) {
           toggleInfo("Hide tags with no sound fonts") {
 """
@@ -414,7 +416,7 @@ any tag.
 """
           }
         }
-        @Binding(store.$hideBuiltinFonts) var hideBuiltinFonts
+        @Binding(store.sharedState.$hideBuiltinFonts) var hideBuiltinFonts
         Toggle(isOn: $hideBuiltinFonts) {
           toggleInfo("Hide built-in SF2 files") {
 """
@@ -434,7 +436,7 @@ private struct AppSection: View {
   var body: some View {
     SettingsSection(id: .app) {
       Group {
-        @Binding(store.$showActiveVoiceCount) var showActiveVoiceCount
+        @Binding(store.sharedState.$showActiveVoiceCount) var showActiveVoiceCount
         Toggle(isOn: $showActiveVoiceCount) {
           toggleInfo("Show active voice counter") {
 """
@@ -444,7 +446,7 @@ When active, show in the toolbar the number of voices playing in the synthesizer
         }
         if isApp {
 #if os(iOS)
-          @Binding(store.$mixWithOtherApps) var mixWithOtherApps
+          @Binding(store.sharedState.$mixWithOtherApps) var mixWithOtherApps
           Toggle(isOn: $mixWithOtherApps) {
             toggleInfo("Mix audio with other apps on device") {
 """
@@ -453,7 +455,7 @@ only hear the synthesizer output.
 """
             }
           }
-          @Binding(store.$duckOtherApps) var duckOtherApps
+          @Binding(store.sharedState.$duckOtherApps) var duckOtherApps
           Toggle(isOn: $duckOtherApps) {
             toggleInfo("Reduce audio from other apps") {
 """
@@ -461,8 +463,8 @@ When enabled, the audio from other apps will be reduced before being mixed with 
 """
             }
           }
-          .disabled(store.mixWithOtherApps == false)
-          @Binding(store.$backgroundProcessing) var backgroundProcessing
+          .disabled(store.sharedState.mixWithOtherApps == false)
+          @Binding(store.sharedState.$backgroundProcessing) var backgroundProcessing
           Toggle(isOn: $backgroundProcessing) {
             toggleInfo("Background processing mode") {
 """
