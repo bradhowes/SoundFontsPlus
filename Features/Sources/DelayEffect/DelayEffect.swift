@@ -91,7 +91,6 @@ public struct DelayEffect {
   public init() {}
 
   @Dependency(\.continuousClock) var clock
-  @Dependency(\.mainQueue) private var mainQueue
   @Dependency(\.delayDevice) private var delayDevice
   @Dependency(\.debounceDurations) private var debounceDurations
 

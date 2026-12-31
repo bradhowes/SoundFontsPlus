@@ -66,7 +66,6 @@ public struct ReverbEffect {
   public init() {}
 
   @Dependency(\.continuousClock) var clock
-  @Dependency(\.mainQueue) private var mainQueue
   @Dependency(\.reverbDevice) private var reverbDevice
   @Dependency(\.debounceDurations) private var debounceDurations
 
