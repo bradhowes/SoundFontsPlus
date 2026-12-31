@@ -123,7 +123,7 @@ public struct PresetEditor {
     case useOriginalNameTapped
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case audioConfigChanged
     }
   }
