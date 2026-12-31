@@ -24,8 +24,8 @@ struct SettingsTests {
 
   func initialized(_ closure: (_ store: TestStoreOf<Settings>) async throws -> Void) async throws {
     let store = TestStore(initialState: Settings.State()) { Settings() }
-    await store.send(.initialize)
-    await store.receive(\.midiTrafficIndicator.initialize)
+    await store.send(.onAppear)
+    await store.receive(\.midiTrafficIndicator.onAppear)
     try await closure(store)
   }
 

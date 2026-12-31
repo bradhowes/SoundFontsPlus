@@ -70,7 +70,7 @@ public struct SettingsView: View {
         }
       }
       .task {
-        await store.send(.initialize).finish()
+        await store.send(.onAppear).finish()
       }
       .navigationTitle("Settings")
       .toolbar {

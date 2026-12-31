@@ -46,12 +46,12 @@ public struct MIDIConnections {
 
   public enum Action {
     case autoConnectToggleTapped(MIDIUniqueID)
-    case deinitialize
+    case cancelEffects
     case fixedVolumeDecrementTapped(MIDIUniqueID)
     case fixedVolumeIncrementTapped(MIDIUniqueID)
-    case initialize
     case midiConnectionsChanged
     case midiTrafficIndicator(MIDITrafficIndicator.Action)
+    case onAppear
     case sawMIDITraffic(MIDITrafficStat)
     case toggleConnected(MIDIUniqueID)
   }
@@ -75,7 +75,7 @@ public struct MIDIConnections {
         }
         return .none
 
-      case .deinitialize:
+      case .cancelEffects:
         return .merge(CancelId.allCases.map { .cancel(id: $0) })
 
       case .fixedVolumeDecrementTapped(let id):
@@ -92,9 +92,9 @@ public struct MIDIConnections {
         }
         return .none
 
-      case .initialize:
+      case .onAppear:
         return .merge(
-          .send(.midiTrafficIndicator(.initialize)),
+          .send(.midiTrafficIndicator(.onAppear)),
           monitorMIDIConnections(&state)
         )
 
@@ -235,7 +235,7 @@ public struct MIDIConnectionsView: View {
     .padding(16)
     .navigationTitle(Text("MIDI Connections"))
     .task {
-      await store.send(.initialize).finish()
+      await store.send(.onAppear).finish()
     }
     .onReceive(store.midiTrafficIndicator.midiTrafficPublisher) { traffic in
       // store.send(.sawMIDITraffic(traffic))

@@ -104,12 +104,12 @@ public struct Synth {
     case audioSessionRouteChanged
     case audioInterruptionBegan(wasSuspended: Bool)
     case audioInterruptionEnded(shouldResume: Bool)
-    case deinitialize
+    case cancelEffects
     case delegate(Delegate)
-    case initialize
     case lastPresetLoadFinished
     // Sent by monitorMediaServices due to AVAudioSession.mediaServicesWereResetNotification
     case mediaServicesWereReset
+    case onAppear
     case playNote
     // Sent by AppRoot when app enters background mode
     case releaseAudioSession
@@ -149,9 +149,9 @@ public struct Synth {
       case .audioSessionRouteChanged: audioSessionRouteChanged(&state)
       case .audioInterruptionBegan(let wasSuspended): interruptionBegan(&state, wasSuspended: wasSuspended)
       case .audioInterruptionEnded(let shouldResume): interruptionEnded(&state, shouldResume: shouldResume)
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .delegate: .none
-      case .initialize: synthAudioUnitCreate(&state)
+      case .onAppear: synthAudioUnitCreate(&state)
       case .lastPresetLoadFinished: lastPresetLoadFinished(&state)
       case .mediaServicesWereReset: restartAudioSession(&state)
       case .playNote: sendNoteOnOffSequence(state)
@@ -279,11 +279,11 @@ extension Synth {
     return .merge(actions)
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
-    log.info("deinitialize BEGIN")
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
+    log.info("cancelEffects BEGIN")
     // Stop the engine and detach all nodes so that nothing remains attached to the engine after we are done.
     destroyAudioGraph(&state)
-    log.info("deinitialize END")
+    log.info("cancelEffects END")
     return .merge(CancelId.allCases.map { .cancel(id: $0) })
   }
 

@@ -63,24 +63,24 @@ struct PresetsListTests {
       searchText: searchText,
       editingVisibility: editingVisibility
     )
-    await store.send(.initialize)
+    await store.send(.onAppear)
     let presets = PresetInfo.visible(for: 1)
     #expect(!presets.isEmpty)
     await store.receive(\.rowsSourceUpdated, .init(presets: presets, showActive: false))
 
     try await closure(store, presets)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
     await store.finish()
   }
 
   @Test
   func initializeWithNoSoundFontId() async throws {
     let store = try setup(activeSoundFontId: nil, selectedSoundFontId: nil)
-    await store.send(.initialize)
+    await store.send(.onAppear)
     await store.receive(\.rowsSourceUpdated, .init(presets: [], showActive: false))
     #expect(store.state.sections.count == 1)
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
     await store.finish()
   }
 
@@ -603,7 +603,7 @@ struct PresetsListTests {
       ]
     }
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
     await store.finish()
   }
 

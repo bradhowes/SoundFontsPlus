@@ -51,8 +51,8 @@ struct ToolBarTests {
       $0.activeVoiceCount = 3
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -73,8 +73,8 @@ struct ToolBarTests {
       $0.isFavorite = false
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -94,8 +94,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.editingPresetVisibilityChanged, false)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -135,8 +135,8 @@ struct ToolBarTests {
 
     // #expect(epv == effectsPanelVisible)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -218,8 +218,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.helpInfoButtonTapped)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -283,16 +283,16 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.helpInfoButtonTapped)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
   @Test
-  func deinitialize() async throws {
+  func cancelEffects() async throws {
     let store = try await store()
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -304,8 +304,8 @@ struct ToolBarTests {
     let store = try await store()
 
     await store.send(.lastPlayedKeyChanged(.A6))
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -320,8 +320,8 @@ struct ToolBarTests {
       $0.temporaryStatus = .lastPlayedKey(Note.A6.fullLabel(withSolfege: false))
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -336,8 +336,8 @@ struct ToolBarTests {
       $0.temporaryStatus = .lastPlayedKey(Note.A6.fullLabel(withSolfege: true))
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -356,7 +356,7 @@ struct ToolBarTests {
     guard !ProcessInfo.processInfo.isOnGithub else { return }
 
     let synth = TestStore(initialState: Synth.State()) { Synth() }
-    await synth.send(.initialize)
+    await synth.send(.onAppear)
 
     var audioUnit: AVAudioUnitMIDIInstrument!
     await synth.withExhaustivity(.off(showSkippedAssertions: false)) {
@@ -373,23 +373,23 @@ struct ToolBarTests {
     await synth.receive(\.lastPresetLoadFinished, timeout: .seconds(5)) { $0.firstTimeLoadingPreset = false }
 
     let store = try await store()
-    await store.send(.initialize(false))
+    await store.send(.onAppear(false))
     await store.send(.activePresetIdChanged(2)) {
       $0.temporaryStatus = nil
       $0.displayName = "Bright Yamaha Grand"
     }
     await store.send(.audioUnitCreated(synth.state.avAudioUnit!))
 
-    await store.receive(\.midiTrafficIndicator.initialize)
+    await store.receive(\.midiTrafficIndicator.onAppear)
 
     await synth.send(\.playNote)
 
     await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10)) { $0.activeVoiceCount = 2 }
     await store.receive(\.activeVoiceCountChanged, timeout: .seconds(10)) { $0.activeVoiceCount = 0 }
 
-    await synth.send(.deinitialize)
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await synth.send(.cancelEffects)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -406,8 +406,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.settingsButtonTapped)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -420,8 +420,8 @@ struct ToolBarTests {
       $0.highestKey = .B3
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -441,8 +441,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.visibleKeyRangeChanged)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -462,8 +462,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.visibleKeyRangeChanged)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -488,8 +488,8 @@ struct ToolBarTests {
 
     await store.receive(\.delegate.editingPresetVisibilityChanged, false)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -499,8 +499,8 @@ struct ToolBarTests {
     await store.send(.statusTextTapped(count: 2)) { $0.temporaryStatus = .panic }
     await store.receive(\.delegate.panic)
     await store.receive(\.clearTemporaryStatus) { $0.temporaryStatus = nil }
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -511,8 +511,8 @@ struct ToolBarTests {
     await store.send(.statusTextTapped(count: 1))
     await store.receive(\.delegate.presetNameTapped)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -537,8 +537,8 @@ struct ToolBarTests {
 
     #expect(keyboardSlides == keyboardSlidsInit)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -571,8 +571,8 @@ struct ToolBarTests {
 
     #expect(tlv == tagsListVisible)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 
@@ -593,8 +593,8 @@ struct ToolBarTests {
 
     #expect(auv3Tlv == !tagsListVisible)
 
-    await store.send(.deinitialize)
-    await store.receive(\.midiTrafficIndicator.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.midiTrafficIndicator.cancelEffects)
     await store.finish()
   }
 

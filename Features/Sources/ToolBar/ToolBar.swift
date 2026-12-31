@@ -135,15 +135,15 @@ public struct ToolBar {
     case activeVoiceCountChanged(Int)
     case addSoundFontButtonTapped
     case audioUnitCreated(AVAudioUnitMIDIInstrument)
+    case cancelEffects
     case clearTemporaryStatus
-    case deinitialize
     case delegate(Delegate)
     case effectsVisibilityButtonTapped
     case fileImporter(FileImporter.Action)
     case helpInfoButtonTapped
     case helpInfoFinished
-    case initialize(Bool)
     case midiTrafficIndicator(MIDITrafficIndicator.Action)
+    case onAppear(Bool)
     case presetsVisibilityButtonTapped
     case settingsButtonTapped
     case setVisibleKeyRange(lowest: Note, highest: Note)
@@ -188,14 +188,14 @@ public struct ToolBar {
       case .addSoundFontButtonTapped: .send(.fileImporter(.showFileImporter))
       case .audioUnitCreated(let audioUnit): audioUnitCreated(&state, audioUnit: audioUnit)
       case .clearTemporaryStatus: clearTemporaryStatus(&state)
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .delegate: .none
       case .effectsVisibilityButtonTapped: toggleEffectsVisibility(&state)
       case .fileImporter(.delegate(.importFinished)): .send(.delegate(.importFinished))
       case .fileImporter: .none
       case .helpInfoButtonTapped: helpInfoButtonTapped(&state)
       case .helpInfoFinished: helpInfoFinished(&state)
-      case .initialize(let hasMoreButton): initialize(&state, hasMoreButton: hasMoreButton)
+      case .onAppear(let hasMoreButton): onAppear(&state, hasMoreButton: hasMoreButton)
       case .lastPlayedKeyChanged(let key): lastPlayedKeyChanged(&state, key: key)
       case .midiTrafficIndicator: .none
       case .presetsVisibilityButtonTapped: editPresetVisibility(&state)
@@ -243,7 +243,7 @@ extension ToolBar {
     state.temporaryStatus = nil
     return .merge(
       monitorActiveVoiceCount(&state, audioUnit: audioUnit),
-      .send(.midiTrafficIndicator(.initialize))
+      .send(.midiTrafficIndicator(.onAppear))
     )
   }
 
@@ -261,9 +261,9 @@ extension ToolBar {
     }.cancellable(id: CancelId.toolBarClearTemporaryStatus, cancelInFlight: true)
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
     return .merge(
-      .send(.midiTrafficIndicator(.deinitialize)),
+      .send(.midiTrafficIndicator(.cancelEffects)),
       .merge(CancelId.allCases.map({ .cancel(id: $0) }))
     )
   }
@@ -323,7 +323,7 @@ extension ToolBar {
     }
   }
 
-  private func initialize(_ state: inout State, hasMoreButton: Bool) -> Effect<Action> {
+  private func onAppear(_ state: inout State, hasMoreButton: Bool) -> Effect<Action> {
     state.hasMoreButton = hasMoreButton
     state.showMoreButtons = false
     return .none

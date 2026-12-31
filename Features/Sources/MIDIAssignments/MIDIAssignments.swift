@@ -17,7 +17,7 @@ public struct MIDIAssignments {
 
   @frozen
   public enum Action {
-    case initialize
+    case onAppear
   }
 
   public init() {}
@@ -25,15 +25,15 @@ public struct MIDIAssignments {
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
       switch action {
-      case .initialize:
-        return initialize(&state)
+      case .onAppear:
+        return onAppear(&state)
       }
     }
   }
 }
 
 private extension MIDIAssignments {
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     return .none
   }
 }
@@ -109,7 +109,7 @@ public struct MIDIAssignmentsView: View {
     .padding([.leading, .trailing], 16.0)
     .navigationTitle(Text("MIDI Assignments"))
     .task {
-      await store.send(.initialize).finish()
+      await store.send(.onAppear).finish()
     }
   }
 }

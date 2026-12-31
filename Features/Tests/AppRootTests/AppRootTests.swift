@@ -75,8 +75,8 @@ struct AppRootTests {
 
     let store = store(showedTutorial: showedTutorial)
 
-    await store.send(.initialize)
-    await store.receive(\.synth.initialize)
+    await store.send(.onAppear)
+    await store.receive(\.synth.onAppear)
 
     let avAudioUnit = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
       await store.receive(\.synth.synthAudioUnitCreated, timeout: .seconds(15))
@@ -102,7 +102,7 @@ struct AppRootTests {
     await store.receive(\.keyboard.midiInstrumentCreated, instrument) { $0.keyboard.midiInstrument = instrument }
 
     await store.receive(\.synth.activePresetIdChanged, 1) { $0.synth.activePresetId = 1 }
-    await store.receive(\.toolBar.midiTrafficIndicator.initialize)
+    await store.receive(\.toolBar.midiTrafficIndicator.onAppear)
     await store.receive(\.synth.delegate.changedPresetInfo, 1)
     await store.receive(\.delayEffect.activePresetIdChanged, 1) {
       $0.delayEffect.activePresetId = 1
@@ -131,17 +131,17 @@ struct AppRootTests {
       try await closure(store)
     }
 
-    await store.send(.deinitialize)
-    await store.receive(\.delayEffect.deinitialize)
-    await store.receive(\.keyboard.deinitialize)
-    await store.receive(\.presetsList.deinitialize)
-    await store.receive(\.reverbEffect.deinitialize)
-    await store.receive(\.soundFontsList.deinitialize)
-    await store.receive(\.synth.deinitialize)
-    await store.receive(\.tagsList.deinitialize)
-    await store.receive(\.toolBar.deinitialize)
+    await store.send(.cancelEffects)
+    await store.receive(\.delayEffect.cancelEffects)
+    await store.receive(\.keyboard.cancelEffects)
+    await store.receive(\.presetsList.cancelEffects)
+    await store.receive(\.reverbEffect.cancelEffects)
+    await store.receive(\.soundFontsList.cancelEffects)
+    await store.receive(\.synth.cancelEffects)
+    await store.receive(\.tagsList.cancelEffects)
+    await store.receive(\.toolBar.cancelEffects)
     await store.receive(\.volumeMonitor.stop)
-    await store.receive(\.toolBar.midiTrafficIndicator.deinitialize)
+    await store.receive(\.toolBar.midiTrafficIndicator.cancelEffects)
 
     await store.finish()
   }
@@ -159,7 +159,7 @@ struct AppRootTests {
   }
 
   @Test
-  func initialize() async throws {
+  func onAppear() async throws {
     try await initialized { _ in }
   }
 

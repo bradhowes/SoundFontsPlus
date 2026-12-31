@@ -71,7 +71,7 @@ public struct ToolBarView: View {
         .padding([.horizontal], controlSpacing)
         .padding(0)
         .task {
-          await store.send(.initialize(true)).finish()
+          await store.send(.onAppear(true)).finish()
         }
       } else {
         HStack(alignment: .center, spacing: controlSpacing) {
@@ -102,7 +102,7 @@ public struct ToolBarView: View {
         .padding([.horizontal], controlSpacing)
         .padding(0)
         .task {
-          await store.send(.initialize(false)).finish()
+          await store.send(.onAppear(false)).finish()
         }
       }
     }

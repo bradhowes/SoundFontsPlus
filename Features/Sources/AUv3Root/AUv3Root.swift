@@ -101,13 +101,13 @@ public struct AUv3Root {
   @frozen
   public enum Action: BindableAction {
     case binding(BindingAction<State>)
-    case deinitialize
+    case cancelEffects
     case destination(PresentationAction<Destination.Action>)
     case fontsAndPresetsSplit(SplitViewFeature.Action)
     case fontsAndTagsSplit(SplitViewFeature.Action)
     case fullStateChanged
-    case initialize
     case lastPresetLoadFinished
+    case onAppear
     case presetsList(PresetsList.Action)
     case soundFontsList(SoundFontsList.Action)
     case tagsList(TagsList.Action)
@@ -136,7 +136,7 @@ public struct AUv3Root {
       log.action("AUv3Root", action)
       return switch action {
       case .binding: .none
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .destination(.presented(.settings(.delegate(let action)))): processSettingsAction(&state, action: action)
       case .destination(.dismiss): destinationDismissed(&state)
       case .destination: .none
@@ -145,7 +145,7 @@ public struct AUv3Root {
       case .fontsAndTagsSplit(.delegate(let action)): processFontsAndTagsSplitAction(&state, action: action)
       case .fontsAndTagsSplit: .none
       case .fullStateChanged: fullStateChanged(&state)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .lastPresetLoadFinished: .none
       case .presetsList(.delegate(.activePresetIdChanged(let presetId))): activePresetIdChanged(&state, presetId: presetId)
       case .presetsList(.delegate(.edit(let sectionId, let preset))): editPreset(&state, sectionId: sectionId, preset: preset)
@@ -228,13 +228,13 @@ extension AUv3Root {
     }.cancellable(id: CancelId.auv3RootCreateCloudDocumentsDirectory, cancelInFlight: true)
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
     .merge(
       .merge(CancelId.allCases.map { .cancel(id: $0) }),
-      .send(.presetsList(.deinitialize)),
-      .send(.soundFontsList(.deinitialize)),
-      .send(.tagsList(.deinitialize)),
-      .send(.toolBar(.deinitialize))
+      .send(.presetsList(.cancelEffects)),
+      .send(.soundFontsList(.cancelEffects)),
+      .send(.tagsList(.cancelEffects)),
+      .send(.toolBar(.cancelEffects))
     )
   }
 
@@ -292,7 +292,7 @@ extension AUv3Root {
     return .merge(effects)
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
       createCloudDocumentsDirectory(),
       monitorLastLoadFinished(&state),

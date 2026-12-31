@@ -172,13 +172,13 @@ public struct AppRoot {
     case appReview(AppReview.Action)
     case audioUnitCrashed
     case binding(BindingAction<State>)
-    case deinitialize
+    case cancelEffects
     case delayEffect(DelayEffect.Action)
     case destination(PresentationAction<Destination.Action>)
     case fontsAndPresetsSplit(SplitViewFeature.Action)
     case fontsAndTagsSplit(SplitViewFeature.Action)
-    case initialize
     case keyboard(Keyboard.Action)
+    case onAppear
     case presetsList(PresetsList.Action)
     case reverbEffect(ReverbEffect.Action)
     case scenePhaseChanged(ScenePhase)
@@ -223,14 +223,14 @@ public struct AppRoot {
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .audioUnitCrashed: .none
       case .binding(\.helpInfoSelection): helpInfoSelectionChanged(&state)
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .destination(.presented(.alert(.reinitializeConfirmed))): reinitializeConfirmed(&state)
       case .destination(.presented(.presetEditor(.delegate(.audioConfigChanged)))): .send(.synth(.playNote))
       case .destination(.presented(.settings(.delegate(let action)))): processSettingsAction(&state, action: action)
       case .destination(.dismiss): destinationDismissed(&state)
       case .fontsAndPresetsSplit(.delegate(let action)): processFontsAndPresetsSplitAction(&state, action: action)
       case .fontsAndTagsSplit(.delegate(let action)): processFontsAndTagsSplitAction(&state, action: action)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .keyboard(.delegate(let action)): processKeyboardAction(&state, action: action)
       case .presetsList(.delegate(.activePresetIdChanged(let presetId))): activePresetIdChanged(&state, presetId: presetId)
       case let .presetsList(.delegate(.edit(sectionId, preset))): editPreset(&state, sectionId: sectionId, preset: preset)
@@ -314,7 +314,7 @@ extension AppRoot {
     }.cancellable(id: CancelId.appRootCreateCloudDocumentsDirectory, cancelInFlight: true)
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
 
     // By design MIDI does not have a complete 'stop' function, so there could be messages coming over after we are
     // deinitialized. Remove any installed MIDIMonitor so that it will no longer try to access the database.
@@ -331,14 +331,14 @@ extension AppRoot {
 
     return .merge(
       .merge(CancelId.allCases.map { .cancel(id: $0) }),
-      .send(.delayEffect(.deinitialize)),
-      .send(.keyboard(.deinitialize)),
-      .send(.presetsList(.deinitialize)),
-      .send(.reverbEffect(.deinitialize)),
-      .send(.soundFontsList(.deinitialize)),
-      .send(.synth(.deinitialize)),
-      .send(.tagsList(.deinitialize)),
-      .send(.toolBar(.deinitialize)),
+      .send(.delayEffect(.cancelEffects)),
+      .send(.keyboard(.cancelEffects)),
+      .send(.presetsList(.cancelEffects)),
+      .send(.reverbEffect(.cancelEffects)),
+      .send(.soundFontsList(.cancelEffects)),
+      .send(.synth(.cancelEffects)),
+      .send(.tagsList(.cancelEffects)),
+      .send(.toolBar(.cancelEffects)),
       .send(.volumeMonitor(.stop))
     )
   }
@@ -374,11 +374,11 @@ extension AppRoot {
     return .send(.toolBar(.helpInfoFinished))
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
       createCloudDocumentsDirectory(),
       monitorInvalidationNotification(&state),
-      .send(.synth(.initialize)),
+      .send(.synth(.onAppear)),
     )
   }
 

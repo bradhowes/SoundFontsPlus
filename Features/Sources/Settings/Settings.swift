@@ -184,12 +184,12 @@ public struct Settings {
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
     case dismissButtonTapped
-    case initialize
     case midiAssignmentsButtonTapped
     case midiConnectionsButtonTapped
     case midiConnectionsChanged
     case midiControllersButtonTapped
     case midiTrafficIndicator(MIDITrafficIndicator.Action)
+    case onAppear
     case path(StackActionOf<Path>)
     case reviewAppTapped
     case tuning(Tuning.Action)
@@ -240,7 +240,7 @@ public struct Settings {
       case .destination(.presented(.alert(.disableCopyFileConfirmed))): disableCopyFileConfirmed(&state)
       case .destination(.presented(.alert(.disableIdleTimerConfirmed))): disableIdleTimerConfirmed(&state)
       case .dismissButtonTapped: dismissButtonTapped(&state)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .midiAssignmentsButtonTapped: midiAssignmentsButtonTapped(&state)
       case .midiConnectionsButtonTapped: midiConnectionsButtonTapped(&state)
       case .midiConnectionsChanged: midiConnectionsChanged(&state)
@@ -311,9 +311,9 @@ extension Settings {
     .run { [dismiss] _ in await dismiss() }
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
-      .send(.midiTrafficIndicator(.initialize)),
+      .send(.midiTrafficIndicator(.onAppear)),
       monitorMIDIConnections(&state)
     )
   }

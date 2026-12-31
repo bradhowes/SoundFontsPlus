@@ -77,8 +77,8 @@ public struct DelayEffect {
   public enum Action {
     case activePresetIdChanged(Preset.ID?)
     case applyConfigForPreset(Preset.ID)
+    case cancelEffects
     case cutoff(KnobFeature.Action)
-    case deinitialize
     case enabled(ToggleFeature.Action)
     case feedback(KnobFeature.Action)
     case locked(ToggleFeature.Action)
@@ -110,7 +110,7 @@ public struct DelayEffect {
       case .applyConfigForPreset(let presetId): applyConfigForPreset(&state, presetId: presetId)
       case .cutoff(.delegate(.valueChanged)): updateAndSave(&state, path: \.cutoff, value: state.cutoff.value)
       case .cutoff: .none
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .enabled: updateAndSave(&state, path: \.enabled, value: state.enabled.isOn)
       case .feedback(.delegate(.valueChanged)): updateAndSave(&state, path: \.feedback, value: state.feedback.value)
       case .feedback: .none
@@ -175,7 +175,7 @@ extension DelayEffect {
     )
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
     state.saveIfDirty()
     return .merge(CancelId.allCases.map { .cancel(id: $0) })
   }

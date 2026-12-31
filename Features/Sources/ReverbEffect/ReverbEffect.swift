@@ -54,7 +54,7 @@ public struct ReverbEffect {
   public enum Action {
     case activePresetIdChanged(Preset.ID?)
     case applyConfigForPreset(Preset.ID)
-    case deinitialize
+    case cancelEffects
     case enabled(ToggleFeature.Action)
     case locked(ToggleFeature.Action)
     case roomPresetChanged(AVAudioUnitReverbPreset)
@@ -80,7 +80,7 @@ public struct ReverbEffect {
       return switch action {
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .applyConfigForPreset(let presetId): applyConfigForPreset(&state, presetId: presetId)
-      case .deinitialize: deinitialize(&state)
+      case .cancelEffects: cancelEffects(&state)
       case .enabled: updateAndSave(&state, path: \.enabled, value: state.enabled.isOn)
       case .locked: updateLocked(&state)
       case .roomPresetChanged(let value): updateAndSave(&state, path: \.roomPreset, value: value)
@@ -139,7 +139,7 @@ extension ReverbEffect {
     )
   }
 
-  private func deinitialize(_ state: inout State) -> Effect<Action> {
+  private func cancelEffects(_ state: inout State) -> Effect<Action> {
     state.saveIfDirty()
     return .merge(CancelId.allCases.map { .cancel(id: $0) })
   }

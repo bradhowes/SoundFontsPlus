@@ -56,7 +56,7 @@ struct ReverbEffectTests {
     #expect(store.state.dirty == false)
 
     try await closure(store)
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
   }
 
   /// Exhaustive on purpose: documents the control traffic produced when the first preset config is applied.
@@ -74,7 +74,7 @@ struct ReverbEffectTests {
 
     #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
     #expect(await device.getTimesChanged() == 2)
   }
 
@@ -195,7 +195,7 @@ struct ReverbEffectTests {
     let saved = try #require(ReverbConfig.with(presetId: 2))
     expectNoDifference(ReverbConfig.Draft(saved), store.state.config)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
   }
 
   @Test
@@ -213,7 +213,7 @@ struct ReverbEffectTests {
     #expect(store.state.config.id == nil)
     #expect(store.state.locked.isOn == true)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
 
     #expect(await device.getTimesChanged() == 1)
   }

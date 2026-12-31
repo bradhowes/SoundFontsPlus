@@ -42,7 +42,7 @@ struct TagsListTests {
 
     let store = TestStore(initialState: TagsList.State(activeTagId: activeTagId)) { TagsList() }
 
-    await store.send(\.initialize)
+    await store.send(\.onAppear)
 //    // await store.receive(\.updateFetchAllQuery)
 //    await store.withExhaustivity(.off(showSkippedAssertions: false)) {
 //      await store.receive(\.rowsUpdated)
@@ -50,7 +50,7 @@ struct TagsListTests {
 
     try await closure(store)
 
-    await store.send(\.deinitialize)
+    await store.send(\.cancelEffects)
     await store.finish()
   }
 

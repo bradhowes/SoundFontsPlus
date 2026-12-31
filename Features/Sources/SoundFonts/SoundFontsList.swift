@@ -86,18 +86,18 @@ public struct SoundFontsList {
   public enum Action: BindableAction {
     case activeTagIdChanged(Tag.ID)
     case binding(BindingAction<State>)
+    case cancelEffects
     case cancelSearchButtonTapped
     case clearSearchTextField
     case delegate(Delegate)
     case deleteModeCancelButtonTapped
     case deleteModeDeleteButtonTapped
-    case deinitialize
     case destination(PresentationAction<Destination.Action>)
     case fullStateChanged(Tag.ID, SoundFont.ID)
     case headerDoubleTapped
     case importFinished
-    case initialize
     case missingSoundFontDetected(SoundFont.ID)
+    case onAppear
     case rows(IdentifiedActionOf<SoundFontButton>)
     case rowsSourceUpdated(source: [SoundFontInfo])
     case searchButtonTapped
@@ -129,7 +129,7 @@ public struct SoundFontsList {
       case .binding: .none
       case .cancelSearchButtonTapped: dismissSearch(&state)
       case .clearSearchTextField: searchTextChanged(&state, searchText: "")
-      case .deinitialize: .merge(CancelId.allCases.map { .cancel(id: $0) })
+      case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .deleteModeCancelButtonTapped: deleteModeCancelButtonTapped(&state)
       case .deleteModeDeleteButtonTapped: deleteModeDeleteButtonTapped(&state)
@@ -141,7 +141,7 @@ public struct SoundFontsList {
       case let .fullStateChanged(tagId, soundFontId): fullStateChanged(&state, tagId: tagId, soundFontId: soundFontId)
       case .headerDoubleTapped: headerDoubleTapped(&state)
       case .importFinished: updateFetchAllQuery(&state)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .missingSoundFontDetected(let soundFontId): missingSoundFontDetected(&state, soundFontId: soundFontId)
       case .rows(.element(_, .delegate(let action))): processRowAction(&state, action: action)
       case .rowsSourceUpdated(source: let soundFontInfos): rowsSourceUpdated(&state, source: soundFontInfos)
@@ -360,7 +360,7 @@ extension SoundFontsList {
     return .none
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
       monitorFetchAllQueryOptions(&state),
       updateFetchAllQuery(&state)
@@ -596,7 +596,7 @@ public struct SoundFontsListView: View {
     .animation(.smooth, value: store.isSearchFieldPresented)
     .animation(.smooth, value: store.editingMode)
     .animation(.smooth, value: store.rows)
-    .task { await store.send(.initialize).finish() }
+    .task { await store.send(.onAppear).finish() }
     .alert($store.scope(state: \.destination?.alert, action: \.destination.alert))
   }
 

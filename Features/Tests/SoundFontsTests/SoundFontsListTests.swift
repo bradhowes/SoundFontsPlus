@@ -43,7 +43,7 @@ struct SoundFontsListTests {
 
   func initialized(_ closure: (TestStoreOf<SoundFontsList>) async throws -> Void) async throws {
     let store = store()
-    await store.send(.initialize)
+    await store.send(.onAppear)
 
     #expect(store.state.rows.count == 4)
 
@@ -51,12 +51,12 @@ struct SoundFontsListTests {
 
     try await closure(store)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
     await store.finish()
   }
 
   @Test
-  func initialize() async throws {
+  func onAppear() async throws {
     try await initialized { _ in }
   }
 
@@ -305,13 +305,6 @@ struct SoundFontsListTests {
 
       let row = store.state.rows.first!
       await store.send(.rows(.element(id: row.id, action: .delegate(.edit(row.soundFontInfo)))))
-
-      let soundFontId = row.soundFontInfo.id
-      @Dependency(\.defaultDatabase) var database
-      let soundFont = try? await database.read({ db in
-        return try SoundFont.all.find(soundFontId).fetchOne(db)
-      })
-
       await store.receive(\.delegate.edit)
     }
   }

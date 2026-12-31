@@ -278,7 +278,7 @@ struct KeyboardTests {
 
     await store.send(\.activePresetIdChanged, nil)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
   }
 }
 

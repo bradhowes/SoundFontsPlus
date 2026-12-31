@@ -46,7 +46,7 @@ struct SynthTests {
     let store = TestStore(initialState: Synth.State()) { Synth() }
 
     try await store.withExhaustivity(exhaustivity) {
-      await store.send(.initialize)
+      await store.send(.onAppear)
 
       // Disable exhaustivity because we do not have mocks for avAudioUnit and viewController
       let avAudioUnit = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
@@ -61,12 +61,12 @@ struct SynthTests {
 
       try await closure(store)
 
-      await store.send(.deinitialize)
+      await store.send(.cancelEffects)
     }
   }
 
   @Test
-  func initialize() async throws {
+  func onAppear() async throws {
     try await initialized { _ in }
   }
 

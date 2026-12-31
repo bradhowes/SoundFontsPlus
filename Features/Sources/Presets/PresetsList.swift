@@ -98,15 +98,15 @@ public struct PresetsList {
 
   public enum Action: BindableAction {
     case binding(BindingAction<State>)
+    case cancelEffects
     case cancelSearchButtonTapped
     case clearScrollToTarget
     case clearSearchTextField
-    case deinitialize
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
     case editingVisibilityChanged(Bool)
     case fullStateChanged(SoundFont.ID, Preset.ID)
-    case initialize
+    case onAppear
     case presetSourceChanged(PresetSource?)
     case rowsSourceUpdated(SourceUpdate)
     case searchTextChanged(String)
@@ -142,7 +142,7 @@ public struct PresetsList {
       case .cancelSearchButtonTapped: dismissSearch(&state)
       case .clearSearchTextField: searchTextChanged(&state, searchText: "")
       case .clearScrollToTarget: clearScrollToTarget(&state)
-      case .deinitialize: .merge(CancelId.allCases.map { .cancel(id: $0) })
+      case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .destination(.dismiss): .none
       case .destination(.presented(.alert(.deleteFavoriteConfirmed(let presetId)))):
@@ -150,7 +150,7 @@ public struct PresetsList {
       case .destination(.presented(.alert(.hidePresetConfirmed(let presetId)))): hidePresetConfirmed(&state, presetId: presetId)
       case .editingVisibilityChanged(let editing): editingVisibilityChanged(&state, editing: editing)
       case let .fullStateChanged(soundFontId, presetId): fullStateChanged(&state, soundFontId: soundFontId, presetId: presetId)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .presetSourceChanged(let presetSource): presetSourceChanged(&state, presetSource: presetSource)
       case .rowsSourceUpdated(let sourceUpdate): rowsSourceUpdated(&state, sourceUpdate: sourceUpdate)
       case .searchTextChanged(let value): searchTextChanged(&state, searchText: value)
@@ -262,7 +262,7 @@ extension PresetsList {
     return .none
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
       monitorFetchAllQueryOptions(&state),
       updateFetchAllQuery(&state, showActive: false)
@@ -563,7 +563,7 @@ public struct PresetsListView: View {
     .animation(.smooth, value: store.isSearchFieldPresented)
     .animation(.smooth, value: store.editingVisibility)
     .animation(.smooth, value: store.presets)
-    .task { await store.send(.initialize).finish() }
+    .task { await store.send(.onAppear).finish() }
     .alert($store.scope(state: \.destination?.alert, action: \.destination.alert))
   }
 

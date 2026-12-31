@@ -47,12 +47,12 @@ public struct TagsList {
   }
 
   public enum Action {
-    case deinitialize
+    case cancelEffects
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
     case fullStateChanged(Tag.ID)
     case importFinished
-    case initialize
+    case onAppear
     case tagInfoButtonTapped(TagInfo)
     case tagInfoDeleteTapped(TagInfo)
     case tagInfoEditTapped(TagInfo?)
@@ -72,13 +72,13 @@ public struct TagsList {
     Reduce<State, Action> { state, action in
       log.action("TagsList", action)
       return switch action {
-      case .deinitialize: .merge(CancelId.allCases.map { .cancel(id: $0) })
+      case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .destination(.dismiss): .none
       case .destination(.presented(.alert(.deleteTagConfirmed(let tagInfo)))): deleteTagConfirmed(&state, tagInfo: tagInfo)
       case .fullStateChanged(let tagId): fullStateChanged(&state, tagId: tagId)
       case .importFinished: importFinished(&state)
-      case .initialize: initialize(&state)
+      case .onAppear: onAppear(&state)
       case .tagInfoButtonTapped(let tagInfo): tagInfoButtonTapped(&state, tagInfo: tagInfo)
       case .tagInfoDeleteTapped(let tagInfo): tagInfoDeleteTapped(&state, tagInfo: tagInfo)
       case .tagInfoEditTapped(let tagInfo): tagInfoEditTapped(&state, tagInfo: tagInfo)
@@ -138,7 +138,7 @@ extension TagsList {
     return .none
   }
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     .merge(
       monitorFetchAllQueryOptions(&state)
     )
@@ -215,7 +215,7 @@ public struct TagsListView: View {
       }
     }
     .animation(.smooth, value: store.rows)
-    .task { await store.send(.initialize).finish() }
+    .task { await store.send(.onAppear).finish() }
     .alert($store.scope(state: \.destination?.alert, action: \.destination.alert))
   }
 

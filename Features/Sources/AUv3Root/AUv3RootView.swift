@@ -34,7 +34,7 @@ public struct AUv3RootView: View {
     .padding(0)
     .environment(\.font, FeatureSupport.Font.body)
     .task {
-      await store.send(.initialize).finish()
+      await store.send(.onAppear).finish()
     }
     .sheets(store: $store)
   }

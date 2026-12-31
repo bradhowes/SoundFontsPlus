@@ -25,8 +25,8 @@ public struct MIDITrafficIndicator {
   }
 
   public enum Action {
-    case deinitialize
-    case initialize
+    case cancelEffects
+    case onAppear
     case showMIDITraffic(MIDITrafficStat)
   }
 
@@ -35,8 +35,8 @@ public struct MIDITrafficIndicator {
   public var body: some ReducerOf<Self> {
     Reduce<State, Action> { state, action in
       switch action {
-      case .deinitialize: .merge(CancelId.allCases.map { .cancel(id: $0) })
-      case .initialize: initialize(&state)
+      case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
+      case .onAppear: onAppear(&state)
       case .showMIDITraffic(let traffic): showMIDITraffic(&state, value: traffic)
       }
     }
@@ -49,7 +49,7 @@ public struct MIDITrafficIndicator {
 
 extension MIDITrafficIndicator {
 
-  private func initialize(_ state: inout State) -> Effect<Action> {
+  private func onAppear(_ state: inout State) -> Effect<Action> {
     monitorMIDITraffic(&state)
   }
 

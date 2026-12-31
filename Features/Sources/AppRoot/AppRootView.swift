@@ -173,7 +173,7 @@ public struct AppRootView: View {
       }
     }
     .task {
-      await store.send(.initialize).finish()
+      await store.send(.onAppear).finish()
     }
 #if os(iOS)
     .onReceive(keyboardVisibilityPublisher) { state in

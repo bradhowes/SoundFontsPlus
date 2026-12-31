@@ -82,7 +82,7 @@ public struct Keyboard {
   public enum Action {
     case activePresetIdChanged(Preset.ID?)
     case allOff
-    case deinitialize
+    case cancelEffects
     case delegate(Delegate)
     case midiInstrumentCreated(AVAudioUnitMIDIInstrument)
     case outputVolumeStateChanged(OutputVolumeState)
@@ -109,7 +109,7 @@ public struct Keyboard {
       return switch action {
       case .activePresetIdChanged(let presetId): activePresetIdChanged(&state, presetId: presetId)
       case .allOff: allOff(&state)
-      case .deinitialize: .merge(CancelId.allCases.map { .cancel(id: $0) })
+      case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .midiInstrumentCreated(let audioUnit): midiInstrumentCreated(&state, audioUnit: audioUnit)
       case .outputVolumeStateChanged(let volumeState): outputVolumeStateChanged(&state, volumeState: volumeState)

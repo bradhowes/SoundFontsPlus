@@ -54,7 +54,7 @@ struct AUv3RootTests {
 
     let store = await store()
 
-    await store.send(\.initialize)
+    await store.send(\.onAppear)
     await store.receive(\.toolBar.clearTemporaryStatus) { $0.toolBar.temporaryStatus = nil }
     await store.receive(\.fullStateChanged)
 
@@ -62,18 +62,18 @@ struct AUv3RootTests {
       try await closure(store)
     }
 
-    await store.send(\.deinitialize)
-    await store.receive(\.presetsList.deinitialize)
-    await store.receive(\.soundFontsList.deinitialize)
-    await store.receive(\.tagsList.deinitialize)
-    await store.receive(\.toolBar.deinitialize)
-    await store.receive(\.toolBar.midiTrafficIndicator.deinitialize)
+    await store.send(\.cancelEffects)
+    await store.receive(\.presetsList.cancelEffects)
+    await store.receive(\.soundFontsList.cancelEffects)
+    await store.receive(\.tagsList.cancelEffects)
+    await store.receive(\.toolBar.cancelEffects)
+    await store.receive(\.toolBar.midiTrafficIndicator.cancelEffects)
 
     await store.finish()
   }
 
   @Test
-  func initialize() async throws {
+  func onAppear() async throws {
     try await initialized { _ in }
   }
 

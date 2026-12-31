@@ -55,7 +55,7 @@ struct DelayEffectTests {
     #expect(store.state.dirty == false)
 
     try await closure(store)
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
   }
 
   /// Exhaustive on purpose: documents the control traffic produced when the first preset config is applied.
@@ -85,9 +85,9 @@ struct DelayEffectTests {
     #expect(store.state.wetDryMix.value.isApproximatelyEqual(to: 50.0))
 
     if store.state.dirty {
-      await store.send(.deinitialize) { $0.dirty = false }
+      await store.send(.cancelEffects) { $0.dirty = false }
     } else {
-      await store.send(.deinitialize)
+      await store.send(.cancelEffects)
     }
     #expect(await device.getTimesChanged() == 2)
   }
@@ -160,7 +160,7 @@ struct DelayEffectTests {
 
     await store.send(.locked(.toggleTapped(false))) { $0.locked.isOn = false }
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
 
     #expect(await device.getTimesChanged() == 1)
   }
@@ -186,7 +186,7 @@ struct DelayEffectTests {
     let saved = try #require(DelayConfig.with(presetId: 2))
     expectNoDifference(DelayConfig.Draft(saved), store.state.config)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
   }
 
   @Test
@@ -205,7 +205,7 @@ struct DelayEffectTests {
     #expect(store.state.config.id == nil)
     #expect(store.state.locked.isOn == true)
 
-    await store.send(.deinitialize)
+    await store.send(.cancelEffects)
 
     #expect(await device.getTimesChanged() == 1)
   }
