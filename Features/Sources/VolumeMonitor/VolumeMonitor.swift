@@ -36,7 +36,7 @@ public struct VolumeMonitor {
     case volumeChanged(Float)
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case reasonChanged(Reason?)
     }
   }

@@ -118,7 +118,7 @@ public struct Synth {
     case synthAudioUnitCreationFailed
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case changedPresetInfo(Preset.ID)
       case missingPresetInfo(Preset.ID)
       case noActivePreset

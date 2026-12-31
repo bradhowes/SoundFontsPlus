@@ -98,7 +98,7 @@ public struct TagNameEditor {
     case tagSwipedToDelete
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case tagSwipedToDelete(Int)
     }
   }

@@ -59,7 +59,7 @@ public struct TagsList {
     case updateFetchAllQuery
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case activeTagIdChanged(Tag.ID)
       case edit(focus: Int?)
     }

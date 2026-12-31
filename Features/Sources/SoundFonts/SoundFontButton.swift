@@ -61,7 +61,7 @@ public struct SoundFontButton {
   }
 
   @CasePathable
-  public enum Delegate: Equatable {
+  public enum Delegate {
     case alertInvalidBookmark(SoundFontInfo)
     case alertMissingFile(SoundFontInfo)
     case delete(SoundFontInfo)

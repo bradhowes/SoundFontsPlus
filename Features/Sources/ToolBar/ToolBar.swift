@@ -156,7 +156,7 @@ public struct ToolBar {
     case tagsListVisibilityButtonTapped
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case editingPresetVisibilityChanged(Bool)
       case effectsVisibilityChanged(Bool)
       case helpInfoButtonTapped

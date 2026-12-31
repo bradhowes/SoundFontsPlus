@@ -107,7 +107,7 @@ public struct SoundFontsList {
     case updateFetchAllQuery
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case presetSourceChanged(PresetSource?, deleted: SoundFont.ID?)
       case edit(SoundFont)
     }

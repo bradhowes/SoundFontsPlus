@@ -33,7 +33,7 @@ struct TagNameEditorTests {
   func deleteTag() async throws {
     let store = try store()
     await store.send(.tagSwipedToDelete)
-    await store.receive(\.delegate, .tagSwipedToDelete(store.state.id))
+    await store.receive(\.delegate.tagSwipedToDelete, store.state.id)
     await store.finish()
   }
 

@@ -122,7 +122,7 @@ struct AppRootTests {
     // The effects' knobs and toggles exchange many actions while syncing to the active preset's config. That traffic
     // is covered by the effect and AUv3Controls tests, so only AppRoot's own coordination is asserted here.
     await skipEffectControlTraffic(store) {
-      await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
+      await store.receive(\.soundFontsList.delegate.presetSourceChanged)
       await store.receive(\.presetsList.presetSourceChanged, .active(1)) { $0.presetsList.scrollToTarget = .preset(1) }
       await store.receive(\.synth.lastPresetLoadFinished) { $0.synth.firstTimeLoadingPreset = false }
     }
@@ -212,7 +212,7 @@ struct AppRootTests {
       await store.receive(\.volumeMonitor.activePresetIdChanged, 2) { $0.volumeMonitor.activePresetId = 2 }
       // Skip the effects' control traffic; only AppRoot's coordination of the preset change is asserted here.
       await skipEffectControlTraffic(store) {
-        await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
+        await store.receive(\.soundFontsList.delegate.presetSourceChanged)
         await store.receive(\.presetsList.presetSourceChanged, .active(1))
         await store.receive(\.synth.lastPresetLoadFinished)
 
@@ -455,7 +455,7 @@ struct AppRootTests {
       await store.send(\.toolBar.delegate.presetNameTapped)
       await store.receive(\.appReview.ask)
       await store.receive(\.soundFontsList.showActiveSoundFont)
-      await store.receive(\.soundFontsList.delegate, .presetSourceChanged(.active(1), deleted: nil))
+      await store.receive(\.soundFontsList.delegate.presetSourceChanged)
       await store.receive(\.presetsList.presetSourceChanged, .active(1))
     }
   }

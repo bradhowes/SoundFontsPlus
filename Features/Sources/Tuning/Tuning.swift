@@ -85,7 +85,7 @@ public struct Tuning {
     case frequencySubmitted
 
     @CasePathable
-    public enum Delegate: Equatable {
+    public enum Delegate {
       case tuningChanged(enabled: Bool, frequency: Double)
     }
   }
