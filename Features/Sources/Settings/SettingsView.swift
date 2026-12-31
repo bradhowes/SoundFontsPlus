@@ -278,20 +278,28 @@ private struct MIDISection: View {
           Stepper("", value: $midiChannel, in: -1...15)
             .labelsHidden()
         }
-        Text(
-          store.sharedState.midiChannel == -1
-          ? """
+        // Both descriptions are always laid out so the row keeps the height of the taller one. Form rows do not
+        // animate height changes well, so we only crossfade between the two texts.
+        let anyChannel = store.sharedState.midiChannel == -1
+        ZStack(alignment: .topLeading) {
+          Text(
+"""
 Process any traffic regardless of MIDI channel.
 Change to limit traffic to a specific channel.
 """
-          : """
-Only process traffic on MIDI channel \(store.sharedState.midiChannel + 1).
-Adjust to change channel or decrement completely to allow any channel traffic. A MIDI traffic indicator will flash green if
-the MIDI traffic arrives over accepting MIDI channel. Otherwise it will flash yellow.
+          )
+          .opacity(anyChannel ? 1 : 0)
+          Text(
 """
-        )
+Only process traffic on MIDI channel \(anyChannel ? 1 : store.sharedState.midiChannel + 1).
+Adjust to change channel or decrement completely to allow any channel traffic. A MIDI traffic indicator will flash \
+green if the MIDI traffic arrives over accepting MIDI channel. Otherwise it will flash yellow.
+"""
+          )
+          .opacity(anyChannel ? 0 : 1)
+        }
         .font(.settingsDescription)
-        .animation(.smooth, value: store.sharedState.midiChannel)
+        .animation(.smooth, value: anyChannel)
       }
       HStack {
         Spacer()
@@ -374,7 +382,6 @@ as 2 octaves (24 semitones).
         Spacer()
       }
       .buttonStyle(.borderless) // !!! keep from activating entire row and *both* buttons when one is touched
-      .animation(.smooth, value: store.sharedState.midiChannel)
     }
     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
   }
