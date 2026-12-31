@@ -16,7 +16,6 @@ import TestSupport
   .serialized,
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase(seeder: addReverbConfigs)
-    $0.continuousClock = TestClock()
     $0.debounceDurations = .testValue
     $0.uuid = .incrementing
   },
@@ -28,6 +27,7 @@ struct ReverbEffectTests {
 
   fileprivate let theme = Theme()
   fileprivate let device = MockReverbDevice()
+  fileprivate let clock = TestClock<Duration>()
 
   /**
    Create a test store. It is non-exhaustive so that tests only assert end results (config, dirty flag, database
@@ -40,6 +40,7 @@ struct ReverbEffectTests {
     let store = TestStoreOf<ReverbEffect>(initialState: initialState()) {
       ReverbEffect()
     } withDependencies: {
+      $0.continuousClock = clock
       $0.reverbDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
     }
     store.exhaustivity = .off
@@ -80,8 +81,6 @@ struct ReverbEffectTests {
 
   @Test
   func enabledToggled() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
@@ -93,10 +92,10 @@ struct ReverbEffectTests {
         $0.dirty = true
       }
 
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      await clock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+      await clock.advance(by: debounceDurations.effectsConfigurationSaves)
       await store.receive(\.saveDebounced) { $0.dirty = false }
 
       expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)
@@ -107,8 +106,6 @@ struct ReverbEffectTests {
 
   @Test
   func roomPresetChanged() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
@@ -119,10 +116,10 @@ struct ReverbEffectTests {
         $0.dirty = true
       }
 
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      await clock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+      await clock.advance(by: debounceDurations.effectsConfigurationSaves)
       await store.receive(\.saveDebounced) { $0.dirty = false }
 
       expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)
@@ -133,19 +130,17 @@ struct ReverbEffectTests {
 
   @Test
   func wetDryMix() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
       await store.send(.wetDryMix(.editorDismissed("40")))
 
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      await clock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
       #expect(store.state.config.wetDryMix.isApproximatelyEqual(to: 40.0))
       #expect(store.state.dirty == true)
 
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+      await clock.advance(by: debounceDurations.effectsConfigurationSaves)
       await store.receive(\.saveDebounced) { $0.dirty = false }
 
       expectNoDifference(ReverbConfig.with(presetId: 1).map(ReverbConfig.Draft.init), store.state.config)

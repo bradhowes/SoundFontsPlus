@@ -41,13 +41,14 @@ public func appDatabase(
       configuration.observesSuspensionNotifications = true
     }
 
+    // Printing every statement is expensive in tests and previews, so only do it when explicitly requested.
+    let printSQL = ProcessInfo.processInfo.environment["SQL_TRACE"] != nil
+
     configuration.prepareDatabase { db in
-      db.trace(options: .profile) {
-        if context == .live {
-          log.debug("\($0.expandedDescription)")
-        } else {
-          print("\($0.expandedDescription)")
-        }
+      if context == .live {
+        db.trace(options: .profile) { log.debug("\($0.expandedDescription)") }
+      } else if printSQL {
+        db.trace(options: .profile) { print("\($0.expandedDescription)") }
       }
 
       if context == .live && db.configuration.readonly == false {

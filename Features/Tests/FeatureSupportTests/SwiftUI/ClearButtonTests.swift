@@ -18,13 +18,6 @@ struct ClearButtonTests {
 
   @Test
   func preview() throws {
-    withDependencies {
-      $0.defaultDatabase = previewDatabase()
-    } operation: {
-      withSnapshotTesting(record: .failed) {
-        let view = TextFieldClearButton_Previews.previews
-        TestSupport.assertSnapshot(matching: view)
-      }
-    }
+    TestSupport.assertSnapshot(matching: TextFieldClearButton_Previews.previews)
   }
 }

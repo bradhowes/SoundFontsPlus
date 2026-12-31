@@ -170,26 +170,14 @@ struct TuningTests {
 
   @Test
   func disabled() async throws {
-    withDependencies {
-      $0.defaultDatabase = previewDatabase()
-    } operation: {
-      withSnapshotTesting(record: .failed) {
-        let view = Form {
-          TuningView(store: Store(initialState: .init(frequency: 587.3295358348151, enabled: false)) { Tuning() })
-        }
-        TestSupport.assertSnapshot(matching: view)
-      }
+    let view = Form {
+      TuningView(store: Store(initialState: .init(frequency: 587.3295358348151, enabled: false)) { Tuning() })
     }
+    TestSupport.assertSnapshot(matching: view)
   }
 
   @Test
   func preview() async throws {
-    withDependencies {
-      $0.defaultDatabase = previewDatabase()
-    } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: TuningView.preview)
-      }
-    }
+    TestSupport.assertSnapshot(matching: TuningView.preview)
   }
 }

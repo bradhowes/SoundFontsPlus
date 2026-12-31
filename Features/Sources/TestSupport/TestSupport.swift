@@ -21,6 +21,23 @@ public enum TestSupport {
     // swiftlint:disable:next force_try
     return try! appDatabase(fonts: [], loadAllPresets: false, seeder: seeder)
   }
+
+  /**
+   Obtain a database holding the FluidR3 sound font with all of its presets. Parsing the SF2 file and inserting every
+   preset is expensive, so it is done once per test process; each call returns an independent in-memory copy so tests
+   remain isolated from each other's writes.
+   */
+  public static func fluidFontDatabase() throws -> any DatabaseWriter {
+    let copy = try DatabaseQueue()
+    try fluidFontTemplate.get().backup(to: copy)
+    return copy
+  }
+
+  /// Built lazily on first use, which happens inside a test's dependency context (`context == .test`), so it is an
+  /// in-memory database.
+  private static let fluidFontTemplate: Result<any DatabaseWriter, any Error> = Result {
+    try appDatabase(fonts: [.fluidFont], loadAllPresets: true)
+  }
 }
 
 extension TestSupport {

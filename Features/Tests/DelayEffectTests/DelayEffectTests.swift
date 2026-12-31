@@ -15,7 +15,6 @@ import TestSupport
   .serialized,
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase(seeder: addDelayConfigs)
-    $0.continuousClock = TestClock()
     $0.debounceDurations = .testValue
     $0.uuid = .incrementing
   },
@@ -27,6 +26,7 @@ struct DelayEffectTests {
 
   fileprivate let theme = Theme()
   fileprivate let device = MockDelayDevice()
+  fileprivate let clock = TestClock<Duration>()
 
   /**
    Create a test store. It is non-exhaustive so that tests only assert end results (config, dirty flag, database
@@ -39,6 +39,7 @@ struct DelayEffectTests {
     let store = TestStoreOf<DelayEffect>(initialState: initialState()) {
       DelayEffect()
     } withDependencies: {
+      $0.continuousClock = clock
       $0.delayDevice = .init(effect: nil, setConfig: { _, config in Task { await device.setConfig(config) } })
     }
     store.exhaustivity = .off
@@ -94,8 +95,6 @@ struct DelayEffectTests {
 
   @Test
   func enabledToggled() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
@@ -107,10 +106,10 @@ struct DelayEffectTests {
         $0.dirty = true
       }
 
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      await clock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
 
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+      await clock.advance(by: debounceDurations.effectsConfigurationSaves)
       await store.receive(\.saveDebounced) { $0.dirty = false }
 
       expectNoDifference(DelayConfig.with(presetId: 1).map(DelayConfig.Draft.init), store.state.config)
@@ -121,19 +120,17 @@ struct DelayEffectTests {
 
   @Test
   func wetDryMix() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
     @Dependency(\.debounceDurations) var debounceDurations
 
     try await initialized { store in
       await store.send(.wetDryMix(.editorDismissed("40")))
 
-      await testClock.advance(by: debounceDurations.effectsDisplayUpdates)
+      await clock.advance(by: debounceDurations.effectsDisplayUpdates)
       await store.receive(\.updateDebounced)
       #expect(store.state.config.wetDryMix.isApproximatelyEqual(to: 40.0))
       #expect(store.state.dirty == true)
 
-      await testClock.advance(by: debounceDurations.effectsConfigurationSaves)
+      await clock.advance(by: debounceDurations.effectsConfigurationSaves)
       await store.receive(\.saveDebounced) { $0.dirty = false }
 
       expectNoDifference(DelayConfig.with(presetId: 1).map(DelayConfig.Draft.init), store.state.config)

@@ -13,7 +13,6 @@ import TestSupport
 @Suite(
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase()
-    $0.continuousClock = TestClock()
   },
   //  .snapshots(record: .failed)
 )
@@ -24,6 +23,7 @@ struct PresetsListTests {
   @Shared(.favoritesOnTop) var favoritesOnTop = false
   @Shared(.sortPresetsByName) var sortPresetsByName = false
   @Shared(.confirmPresetHiding) var confirmPresetHiding = true
+  let clock = TestClock<Duration>()
 
   init() {
     $showOnlyFavorites.withLock { $0 = false }
@@ -45,6 +45,8 @@ struct PresetsListTests {
       )
     ) {
       PresetsList()
+    } withDependencies: {
+      $0.continuousClock = clock
     }
 
     return store
@@ -112,11 +114,10 @@ struct PresetsListTests {
 
   @Test(
     .dependencies {
-      $0.defaultDatabase = try! appDatabase(fonts: [.fluidFont], loadAllPresets: true)
+      $0.defaultDatabase = try TestSupport.fluidFontDatabase()
     }
   )
   func searchPresets() async throws {
-    @Dependency(\.continuousClock) var clock
     try await initialized { store, presets in
       await store.send(\.sections, .element(id: 0, action: .delegate(.searchButtonTapped))) {
         $0.scrollToTarget = nil
@@ -167,12 +168,11 @@ struct PresetsListTests {
 
   @Test(
     .dependencies {
-      $0.defaultDatabase = try! appDatabase(fonts: [.fluidFont], loadAllPresets: true)
+      $0.defaultDatabase = try TestSupport.fluidFontDatabase()
       $0.fileManager = .liveValue
     }
   )
   func selectFromSearch() async throws {
-    @Dependency(\.continuousClock) var clock
     try await initialized { store, presets in
       await store.send(\.sections, .element(id: 0, action: .delegate(.searchButtonTapped))) {
         $0.scrollToTarget = nil
@@ -283,9 +283,6 @@ struct PresetsListTests {
 
   @Test
   func deleteFavoriteCancel() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-
     try await initialized { store, presets in
       await store.send(
         \.sections,
@@ -315,7 +312,7 @@ struct PresetsListTests {
       var updated = PresetInfo.visible(for: 1)
       #expect(updated[favoriteIndex].kind == .favorite)
 
-      await testClock.advance(by: PresetsList.delayBeforeShowingActivePreset)
+      await clock.advance(by: PresetsList.delayBeforeShowingActivePreset)
       await store.receive(\.showPresetNow, 13) { $0.scrollToTarget = .preset(13) }
 
       await store.send(
@@ -344,9 +341,6 @@ struct PresetsListTests {
 
   @Test
   func deleteFavoriteConfirm() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-
     try await initialized { store, presetInfos in
 
       await store.send(
@@ -386,7 +380,7 @@ struct PresetsListTests {
 
       #expect(updated[favoriteIndex].kind == .favorite)
 
-      await testClock.advance(by: PresetsList.delayBeforeShowingActivePreset)
+      await clock.advance(by: PresetsList.delayBeforeShowingActivePreset)
 
       await store.receive(\.showPresetNow, 13) {
         $0.scrollToTarget = .preset(13)

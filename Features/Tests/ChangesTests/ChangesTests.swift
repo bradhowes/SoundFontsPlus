@@ -123,12 +123,6 @@ struct ChangesFeatureTests {
 
   @Test
   func changesPreview() async throws {
-    withDependencies {
-      $0.defaultDatabase = previewDatabase()
-    } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: ChangesView.preview)
-      }
-    }
+    TestSupport.assertSnapshot(matching: ChangesView.preview)
   }
 }

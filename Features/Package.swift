@@ -266,7 +266,6 @@ let package = Package(
     .testTarget(
       name: "SynthTests",
       dependencies: [
-        "BaseSupport",
         "DelayEffect",
         "ReverbEffect",
         "Synth"

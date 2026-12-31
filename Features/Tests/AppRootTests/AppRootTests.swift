@@ -59,21 +59,24 @@ struct AppRootTests {
   @Shared(.showedTutorial) var showedTutorial
   @Shared(.tagsListVisible) var tagsListVisible = false
 
-  func store(showedTutorial: Bool = true) -> TestStoreOf<AppRoot> {
+  func store(showedTutorial: Bool = true, clock: (any Clock<Duration>)? = nil) -> TestStoreOf<AppRoot> {
     $showedTutorial.withLock { $0 = showedTutorial }
     return .init(initialState: .init()) {
       AppRoot()
+    } withDependencies: {
+      if let clock { $0.continuousClock = clock }
     }
   }
 
   func initialized(
     exhaustivity: Exhaustivity = .on,
     showedTutorial: Bool = true,
+    clock: (any Clock<Duration>)? = nil,
     _ closure: (TestStoreOf<AppRoot>) async throws -> Void
   ) async throws {
     guard !ProcessInfo.processInfo.isOnGithub else { return }
 
-    let store = store(showedTutorial: showedTutorial)
+    let store = store(showedTutorial: showedTutorial, clock: clock)
 
     await store.send(.onAppear)
     await store.receive(\.synth.onAppear)
@@ -182,13 +185,10 @@ struct AppRootTests {
     }
   }
 
-  @Test(
-    .dependencies {
-      $0.continuousClock = TestClock<Duration>()
-    }
-  )
+  @Test
   func activePresetIdChangedDifferent() async throws {
-    try await initialized { store in
+    let clock = TestClock<Duration>()
+    try await initialized(clock: clock) { store in
       #expect(store.state.readyForUse == true)
       await store.send(\.activePresetIdChanged, 2)
       await store.receive(\.synth.activePresetIdChanged, 2) { $0.synth.activePresetId = 2 }
@@ -217,9 +217,7 @@ struct AppRootTests {
         await store.receive(\.synth.lastPresetLoadFinished)
 
         // Let the knobs' value-display timers run out so that no effects remain in flight.
-        @Dependency(\.continuousClock) var clock
-        let testClock = clock as! TestClock<Duration>
-        await testClock.advance(by: .milliseconds(Theme().knob.showValueDuration))
+        await clock.advance(by: .milliseconds(Theme().knob.showValueDuration))
         await store.receive(\.reverbEffect.wetDryMix.title.valueDisplayTimerFired)
       }
     }
@@ -236,20 +234,15 @@ struct AppRootTests {
     AppRoot.disableIdleTimer()
   }
 
-  @Test(
-    .dependencies {
-      $0.continuousClock = TestClock<Duration>()
-    }
-  )
+  @Test
   func processKeyboardAction() async throws {
-    @Dependency(\.continuousClock) var clock
-    let testClock = clock as! TestClock<Duration>
-    try await initialized { store in
+    let clock = TestClock<Duration>()
+    try await initialized(clock: clock) { store in
       await store.send(\.keyboard.delegate.noteOn, .C4)
       await store.receive(\.toolBar.lastPlayedKeyChanged, .C4) {
         $0.toolBar.temporaryStatus = .lastPlayedKey("C4")
       }
-      await testClock.run()
+      await clock.run()
       await store.receive(\.toolBar.clearTemporaryStatus) {
         $0.synth.firstTimeLoadingPreset = false
         $0.toolBar.temporaryStatus = nil

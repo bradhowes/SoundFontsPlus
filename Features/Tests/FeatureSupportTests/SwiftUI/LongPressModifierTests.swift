@@ -18,12 +18,6 @@ struct LongPressModifierTests {
 
   @Test
   func testViewModifier() throws {
-    withDependencies {
-      $0.defaultDatabase = previewDatabase()
-    } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: LongPressGestureModifierPreview())
-      }
-    }
+    TestSupport.assertSnapshot(matching: LongPressGestureModifierPreview())
   }
 }
