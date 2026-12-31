@@ -93,6 +93,7 @@ public struct SoundFontsList {
     case deleteModeCancelButtonTapped
     case deleteModeDeleteButtonTapped
     case destination(PresentationAction<Destination.Action>)
+    case fetchAllQueryChanged
     case fullStateChanged(Tag.ID, SoundFont.ID)
     case headerDoubleTapped
     case importFinished
@@ -104,7 +105,6 @@ public struct SoundFontsList {
     case searchTextChanged(String)
     case selectedIsNowActivated
     case showActiveSoundFont
-    case fetchAllQueryChanged
 
     @CasePathable
     public enum Delegate {

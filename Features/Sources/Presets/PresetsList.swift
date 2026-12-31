@@ -100,7 +100,6 @@ public struct PresetsList {
     case binding(BindingAction<State>)
     case cancelEffects
     case cancelSearchButtonTapped
-    case scrollToTargetCompleted
     case clearSearchTextFieldTapped
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
@@ -110,9 +109,10 @@ public struct PresetsList {
     case onAppear
     case presetSourceChanged(PresetSource?)
     case rowsSourceUpdated(SourceUpdate)
+    case scrollToTargetCompleted
     case searchTextChanged(String)
-    case sections(IdentifiedActionOf<PresetsListSection>)
     case sectionHeaderIndexTapped(String)
+    case sections(IdentifiedActionOf<PresetsListSection>)
     case showPresetDelayed(Preset.ID)
     case showPresetNow(Preset.ID)
 

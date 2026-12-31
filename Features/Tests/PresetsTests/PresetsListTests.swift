@@ -113,27 +113,6 @@ struct PresetsListTests {
   @Test(
     .dependencies {
       $0.defaultDatabase = try! appDatabase(fonts: [.fluidFont], loadAllPresets: true)
-      $0.fileManager.fileExists = { _ in true }
-    }
-  )
-  func clearScrollTo() async throws {
-//    try await initialized { store, _ in
-//      await store.send(.presetSourceChanged(.selected(2))) {
-//        $0.presetSource = .selected(2)
-//      }
-////      await store.send(\.sections, .element(id: 0, action: .delegate(.selectPreset(store.state.presets[1])))) {
-////        $0.activePresetId = 2
-////      }
-//      let presets = Preset.visible(for: 2)
-//      await store.receive(\.delegate, .activePresetIdChanged(2)) {
-//      await store.receive(.rowsSourceUpdated(source: [], showActive: true))
-//      await store.send(\.clearScrollToTarget)
-//    }
-  }
-
-  @Test(
-    .dependencies {
-      $0.defaultDatabase = try! appDatabase(fonts: [.fluidFont], loadAllPresets: true)
     }
   )
   func searchPresets() async throws {
