@@ -83,8 +83,8 @@ public struct PresetsListSection {
       case editPresetTapped(Preset.ID)
       case headerTapped(section: PresetsListSection.State.ID, count: Int)
       case hidePresetTapped(Preset.ID)
-      case searchButtonTapped
       case presetButtonTapped(Preset.ID)
+      case searchButtonTapped
     }
   }
 
