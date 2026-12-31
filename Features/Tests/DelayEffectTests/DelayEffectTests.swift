@@ -232,33 +232,27 @@ struct DelayEffectTests {
   @Test
   func preview1() throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 1), config: .landscape)
-      }
+      TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 1), config: .landscape)
     }
   }
 
   @Test
   func preview2() throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 2), config: .landscape)
-      }
+      TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 2), config: .landscape)
     }
   }
 
   @Test
   func preview3() throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 3), config: .landscape)
-      }
+      TestSupport.assertSnapshot(matching: DelayEffectView.preview(presetId: 3), config: .landscape)
     }
   }
 }

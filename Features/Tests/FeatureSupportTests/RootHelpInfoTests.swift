@@ -8,18 +8,18 @@ import TestSupport
 
 @testable import FeatureSupport
 
-@Suite()
+@Suite(
+  .snapshots(record: .failed)
+)
 @MainActor
 struct RootHelpInfoTests {
 
   @Test(arguments: RootHelpInfo.allCases)
   func helpInfo(_ candidate: RootHelpInfo) {
-    withSnapshotTesting(record: .failed) {
-      TestSupport.assertSnapshot(
-        matching: TestView(helpInfoItem: candidate),
-        tag: "\(candidate)"
-      )
-    }
+    TestSupport.assertSnapshot(
+      matching: TestView(helpInfoItem: candidate),
+      tag: "\(candidate)"
+    )
   }
 }
 

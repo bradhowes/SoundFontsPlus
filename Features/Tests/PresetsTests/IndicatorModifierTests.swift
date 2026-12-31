@@ -12,7 +12,7 @@ import TestSupport
 
 @Suite(
   .dependencies {
-    $0.defaultDatabase = previewDatabase()
+    $0.defaultDatabase = TestSupport.previewDatabase()
   },
   .snapshots(record: .failed)
 )

@@ -14,7 +14,8 @@ import TestSupport
 @Suite(
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase()
-  }
+  },
+  .snapshots(record: .failed)
 )
 @MainActor
 struct MIDIConnectionsTests {
@@ -148,9 +149,7 @@ struct MIDIConnectionsTests {
     withDependencies {
       $0.defaultDatabase = previewDatabase(fonts: [])
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: MIDIConnectionsView.preview)
-      }
+      TestSupport.assertSnapshot(matching: MIDIConnectionsView.preview)
     }
   }
 
@@ -159,9 +158,7 @@ struct MIDIConnectionsTests {
     withDependencies {
       $0.defaultDatabase = previewDatabase(fonts: [])
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: MIDIConnectionsView.preview)
-      }
+      TestSupport.assertSnapshot(matching: MIDIConnectionsView.preview)
     }
   }
 
@@ -171,11 +168,9 @@ struct MIDIConnectionsTests {
     withDependencies {
       $0.defaultDatabase = previewDatabase(fonts: [])
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(
-          matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: true))
-        )
-      }
+      TestSupport.assertSnapshot(
+        matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: true))
+      )
     }
   }
 
@@ -185,11 +180,9 @@ struct MIDIConnectionsTests {
     withDependencies {
       $0.defaultDatabase = previewDatabase(fonts: [])
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(
-          matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: false))
-        )
-      }
+      TestSupport.assertSnapshot(
+        matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: false))
+      )
     }
   }
 }

@@ -429,14 +429,12 @@ struct SoundFontsListTests {
   @Test
   func soundFontsListViewPreview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
       $0.fileManager.fontFilePath = {
         SF2ResourceTag.rolandNicePiano.url.deletingLastPathComponent().appendingPathComponent($0, isDirectory: false)
       }
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: SoundFontsListView.preview)
-      }
+      TestSupport.assertSnapshot(matching: SoundFontsListView.preview)
     }
   }
 }

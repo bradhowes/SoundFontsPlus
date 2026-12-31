@@ -11,9 +11,7 @@ import TestSupport
 @testable import MIDIControllers
 
 @Suite(
-//  .dependencies {
-//    $0.defaultDatabase = previewDatabase()
-//  }
+  .snapshots(record: .failed)
 )
 @MainActor
 struct MIDIControllersTests {
@@ -31,9 +29,7 @@ struct MIDIControllersTests {
     withDependencies {
       $0.defaultDatabase = previewDatabase(fonts: [])
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: MIDIControllersView.preview)
-      }
+      TestSupport.assertSnapshot(matching: MIDIControllersView.preview)
     }
   }
 }

@@ -306,44 +306,36 @@ struct TagsEditorTests {
   @Test
   func preview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: TagsEditorView.preview)
-      }
+      TestSupport.assertSnapshot(matching: TagsEditorView.preview)
     }
   }
 
   @Test
   func previewInEditMode() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: TagsEditorView.previewInEditMode)
-      }
+      TestSupport.assertSnapshot(matching: TagsEditorView.previewInEditMode)
     }
   }
 
   @Test
   func previewWithMemberships() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: TagsEditorView.previewWithMemberships)
-      }
+      TestSupport.assertSnapshot(matching: TagsEditorView.previewWithMemberships)
     }
   }
 
   @Test
   func previewWithMembershipsInEditMode() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: TagsEditorView.previewWithMembershipsInEditMode)
-      }
+      TestSupport.assertSnapshot(matching: TagsEditorView.previewWithMembershipsInEditMode)
     }
   }
 }

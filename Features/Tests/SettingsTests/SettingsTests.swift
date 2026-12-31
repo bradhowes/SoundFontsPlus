@@ -175,12 +175,10 @@ struct SettingsTests {
   @Test
   func settingsViewPreview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
       $0.fileManager.cloudDocumentsDirectory = { nil }
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: SettingsView.preview)
-      }
+      TestSupport.assertSnapshot(matching: SettingsView.preview)
     }
   }
 }

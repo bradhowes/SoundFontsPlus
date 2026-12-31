@@ -50,8 +50,6 @@ struct AUv3RootTests {
     exhaustivity: Exhaustivity = .on,
     _ closure: (TestStoreOf<AUv3Root>) async throws -> Void
   ) async throws {
-    guard !ProcessInfo.processInfo.isOnGithub else { return }
-
     let store = await store()
 
     await store.send(\.onAppear)
@@ -72,12 +70,12 @@ struct AUv3RootTests {
     await store.finish()
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func onAppear() async throws {
     try await initialized { _ in }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func processPresetsSplitAction() async throws {
     try await initialized { store in
       #expect(fontsAndPresetsSplitPosition == 0.5)
@@ -86,7 +84,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func processTagsSplitAction() async throws {
     try await initialized { store in
       #expect(tagsListVisible == false)
@@ -99,7 +97,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func refreshPresets() async throws {
     try await initialized { store in
       let soundFont = SoundFont.with(id: 1)!
@@ -113,7 +111,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showSoundFontEditor() async throws {
     try await initialized { store in
       let soundFont = SoundFont.with(id: 1)!
@@ -123,7 +121,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showTagsEditor() async throws {
     try await initialized { store in
       _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
@@ -133,7 +131,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showEditPreset() async throws {
     try await initialized { store in
       #expect(store.state.presetsList.sections.isEmpty == false)
@@ -165,7 +163,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showSettings() async throws {
     try await initialized { store in
       _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
@@ -179,7 +177,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func editingPresetVisibilityChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.editingPresetVisibilityChanged, true)
@@ -191,7 +189,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func presetNameTapped() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.presetNameTapped)
@@ -199,7 +197,7 @@ struct AUv3RootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func tagsListVisibilityChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.tagsListVisibilityChanged, true) {

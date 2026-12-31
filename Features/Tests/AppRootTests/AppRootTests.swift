@@ -74,8 +74,6 @@ struct AppRootTests {
     clock: (any Clock<Duration>)? = nil,
     _ closure: (TestStoreOf<AppRoot>) async throws -> Void
   ) async throws {
-    guard !ProcessInfo.processInfo.isOnGithub else { return }
-
     let store = store(showedTutorial: showedTutorial, clock: clock)
 
     await store.send(.onAppear)
@@ -161,12 +159,13 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func onAppear() async throws {
     try await initialized { _ in }
   }
 
   @Test(
+    .requiresAudioHardware,
     .dependencies {
       let midi = MIDIProvider.makeMIDI(clientName: "BlahBlah")
       $0.midiProvider = .init(midiProvider: { midi })
@@ -176,7 +175,7 @@ struct AppRootTests {
     try await initialized { _ in }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func activePresetIdChangedDuplicate() async throws {
     try await initialized { store in
       #expect(store.state.readyForUse == true)
@@ -185,7 +184,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func activePresetIdChangedDifferent() async throws {
     let clock = TestClock<Duration>()
     try await initialized(clock: clock) { store in
@@ -234,7 +233,7 @@ struct AppRootTests {
     AppRoot.disableIdleTimer()
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func processKeyboardAction() async throws {
     let clock = TestClock<Duration>()
     try await initialized(clock: clock) { store in
@@ -250,7 +249,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func processPresetsSplitAction() async throws {
     try await initialized { store in
       #expect(fontsAndPresetsSplitPosition == 0.5)
@@ -259,7 +258,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func processTagsSplitAction() async throws {
     try await initialized { store in
       #expect(tagsListVisible == false)
@@ -272,7 +271,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func refreshPresets() async throws {
     try await initialized { store in
       let soundFont = SoundFont.with(id: 1)!
@@ -286,7 +285,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showChanges() async throws {
     try await initialized(exhaustivity: .off(showSkippedAssertions: false)) { store in
       await store.send(\.toolBar.delegate, .settingsButtonTapped)
@@ -299,7 +298,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showSoundFontEditor() async throws {
     try await initialized { store in
       let soundFont = SoundFont.with(id: 1)!
@@ -309,7 +308,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showTagsEditor() async throws {
     try await initialized { store in
       _ = await store.withExhaustivity(.off(showSkippedAssertions: false)) {
@@ -319,7 +318,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showTutorial() async throws {
     try await initialized(exhaustivity: .off(showSkippedAssertions: false)) { store in
       await store.send(\.toolBar.delegate, .settingsButtonTapped)
@@ -332,14 +331,14 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func audioUnitCrashed() async throws {
     try await initialized { store in
       await store.send(\.audioUnitCrashed)
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func scenePhaseChanged() async throws {
     try await initialized { store in
       await store.send(\.scenePhaseChanged, .active)
@@ -351,7 +350,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func volumeMonitorChanged() async throws {
     try await initialized { store in
       await store.send(\.volumeMonitor.delegate.reasonChanged, .volumeLevelIsZero) {
@@ -366,7 +365,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showEditPreset() async throws {
     try await initialized { store in
       #expect(store.state.presetsList.sections.isEmpty == false)
@@ -400,7 +399,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func showSettings() async throws {
     try await initialized { store in
       // TODO: use MIDI mocks to enable exhaustivity
@@ -416,7 +415,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func editingPresetVisibilityChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.editingPresetVisibilityChanged, true)
@@ -428,7 +427,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func effectsVisibilityChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.effectsVisibilityChanged, true) {
@@ -442,7 +441,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func presetNameTapped() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.presetNameTapped)
@@ -453,7 +452,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func panic() async throws {
     try await initialized { store in
       await store.send(\.keyboard.visualizeMIDINote, .on(.C4)) { $0.keyboard.noteCounters[60] = 1 }
@@ -462,7 +461,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func tagsListVisibilityChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.tagsListVisibilityChanged, true) {
@@ -482,7 +481,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func visibleKeyRangeChanged() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate, .visibleKeyRangeChanged(lowest: .A1, highest: .G3))
@@ -492,7 +491,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func reinitializeShowPromptCancel() async throws {
     try await initialized(exhaustivity: .off(showSkippedAssertions: false)) { store in
       await store.send(\.toolBar.delegate, .settingsButtonTapped)
@@ -507,7 +506,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func reinitializeShowPromptOK() async throws {
     try await initialized(exhaustivity: .off(showSkippedAssertions: false)) { store in
       await store.send(\.toolBar.delegate, .settingsButtonTapped)
@@ -528,6 +527,7 @@ struct AppRootTests {
   }
 
   @Test(
+    .requiresAudioHardware,
     .dependencies {
       $0.continuousClock = .immediate
     }
@@ -552,7 +552,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func importFinished() async throws {
     try await initialized { store in
       await store.send(\.toolBar.delegate.importFinished)
@@ -566,6 +566,7 @@ struct AppRootTests {
   }
 
   @Test(
+    .requiresAudioHardware,
     .dependencies {
       $0.continuousClock = .immediate
     }
@@ -611,7 +612,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func missingSoundFontInfo() async throws {
     try await initialized { store in
       await store.send(\.synth.delegate.missingPresetInfo, 2) { $0.destination = .alert(.failedToLoadPreset()) }
@@ -628,7 +629,7 @@ struct AppRootTests {
     }
   }
 
-  @Test
+  @Test(.requiresAudioHardware)
   func noActivePreset() async throws {
     try await initialized { store in
       await store.send(\.synth.delegate.noActivePreset)

@@ -16,8 +16,6 @@ import TestSupport
 @MainActor
 struct ChangesFeatureTests {
   // static var soundFontPresetLoadLimit: Int { SoundFont.soundFontPresetLoadLimit }
-  static var isOnGithub: Bool { ProcessInfo.processInfo.isOnGithub }
-  static var isLocal: Bool { !isOnGithub }
 
   @Shared(.lastShowedChangesVersion) var lastShowedChangesVersion = ""
 

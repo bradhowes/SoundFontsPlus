@@ -11,9 +11,7 @@ import TestSupport
 @testable import MIDIAssignments
 
 @Suite(
-  // .dependencies {
-    // $0.defaultDatabase = previewDatabase()
-  // }
+  .snapshots(record: .failed)
 )
 @MainActor
 struct MIDIAssignmentsTests {
@@ -29,11 +27,9 @@ struct MIDIAssignmentsTests {
   @Test
   func preview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: MIDIAssignmentsView.preview)
-      }
+      TestSupport.assertSnapshot(matching: MIDIAssignmentsView.preview)
     }
   }
 }

@@ -20,6 +20,7 @@ import TestSupport
 @testable import Synth
 
 @Suite(
+  .requiresAudioHardware,
   .dependencies {
     $0.audioGraph = .liveValue
     $0.audioSession = .liveValue
@@ -41,8 +42,6 @@ struct SynthTests {
   @Shared(.backgroundProcessing) var backgroundProcessing = false
 
   func initialized(exhaustivity: Exhaustivity = .on, _ closure: (TestStoreOf<Synth>) async throws -> Void) async throws {
-    guard !ProcessInfo.processInfo.isOnGithub else { return }
-
     let store = TestStore(initialState: Synth.State()) { Synth() }
 
     try await store.withExhaustivity(exhaustivity) {

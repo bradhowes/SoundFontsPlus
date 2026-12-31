@@ -342,6 +342,7 @@ struct ToolBarTests {
   }
 
   @Test(
+    .requiresAudioHardware,
     .dependencies {
       $0.audioGraph = .liveValue
       $0.audioSession = AudioSession.testValue
@@ -353,8 +354,6 @@ struct ToolBarTests {
     }
   )
   func monitorActiveVoiceCount() async throws {
-    guard !ProcessInfo.processInfo.isOnGithub else { return }
-
     let synth = TestStore(initialState: Synth.State()) { Synth() }
     await synth.send(.onAppear)
 
@@ -602,21 +601,19 @@ struct ToolBarTests {
   func previewWithFixedKeyboard() async throws {
     withDependencies {
       $0.mainQueue = .immediate
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
       @Shared(.keyboardSlides) var keyboardSlides
       $keyboardSlides.withLock { $0 = false }
-      withSnapshotTesting(record: .failed) {
-        let view = ToolBarView(
-          store: Store(
-            initialState: .init(
-              showMoreButtons: true
-            )
-          ) {
-            ToolBar()
-          }, isAUv3: false)
-        TestSupport.assertSnapshot(matching: view)
-      }
+      let view = ToolBarView(
+        store: Store(
+          initialState: .init(
+            showMoreButtons: true
+          )
+        ) {
+          ToolBar()
+        }, isAUv3: false)
+      TestSupport.assertSnapshot(matching: view)
     }
   }
 
@@ -624,21 +621,19 @@ struct ToolBarTests {
   func previewWithFSlidingKeyboard() async throws {
     withDependencies {
       $0.mainQueue = .immediate
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
       @Shared(.keyboardSlides) var keyboardSlides
       $keyboardSlides.withLock { $0 = true }
-      withSnapshotTesting(record: .failed) {
-        let view = ToolBarView(
-          store: Store(
-            initialState: .init(
-              showMoreButtons: true
-            )
-          ) {
-            ToolBar()
-          }, isAUv3: false)
-        TestSupport.assertSnapshot(matching: view)
-      }
+      let view = ToolBarView(
+        store: Store(
+          initialState: .init(
+            showMoreButtons: true
+          )
+        ) {
+          ToolBar()
+        }, isAUv3: false)
+      TestSupport.assertSnapshot(matching: view)
     }
   }
 
@@ -646,11 +641,9 @@ struct ToolBarTests {
   func preview() async throws {
     withDependencies {
       $0.mainQueue = .immediate
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: ToolBarView.preview())
-      }
+      TestSupport.assertSnapshot(matching: ToolBarView.preview())
     }
   }
 }

@@ -7,7 +7,7 @@ import SF2Resources
 public import SQLiteData
 import SnapshotTesting
 public import SwiftUI
-import Testing
+public import Testing
 
 #if canImport(UIKit)
 import UIKit
@@ -37,6 +37,23 @@ public enum TestSupport {
   /// in-memory database.
   private static let fluidFontTemplate: Result<any DatabaseWriter, any Error> = Result {
     try appDatabase(fonts: [.fluidFont], loadAllPresets: true)
+  }
+
+  /**
+   Cached equivalent of `Models.previewDatabase()` (FluidR3 and Roland Nice Piano, limited preset loading) for snapshot
+   tests. The SF2 files are parsed once per test process; each call returns an independent in-memory copy.
+   */
+  public static func previewDatabase() -> any DatabaseWriter {
+    // swiftlint:disable:next force_try
+    let copy = try! DatabaseQueue()
+    // swiftlint:disable:next force_try
+    try! previewTemplate.get().backup(to: copy)
+    return copy
+  }
+
+  /// Built lazily on first use inside a test's dependency context, so it is an in-memory database.
+  private static let previewTemplate: Result<any DatabaseWriter, any Error> = Result {
+    try appDatabase(fonts: [.fluidFont, .rolandNicePiano], loadAllPresets: false)
   }
 }
 
@@ -114,6 +131,15 @@ extension TestSupport {
         tagId: Tag.Ubiquitous.external.id
       )
     }.execute(db)
+  }
+}
+
+extension Trait where Self == ConditionTrait {
+
+  /// Skip a test or suite that needs a live audio engine / SF2LibAU, which is not available when running on GitHub CI.
+  /// Unlike an early `return`, this reports the test as skipped instead of passed.
+  public static var requiresAudioHardware: Self {
+    .disabled(if: ProcessInfo.processInfo.isOnGithub, "Requires live audio, which is unavailable on GitHub CI")
   }
 }
 

@@ -14,7 +14,7 @@ import TestSupport
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase()
   },
-  //  .snapshots(record: .failed)
+  .snapshots(record: .failed)
 )
 @MainActor
 struct PresetsListTests {
@@ -583,35 +583,29 @@ struct PresetsListTests {
   @Test
   func presetsListViewSearchingPreview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
       let store = StoreOf<PresetsList>(initialState: .init(searchText: "ian")) { PresetsList() }
       let view = PresetsListView(store: store)
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: view)
-      }
+      TestSupport.assertSnapshot(matching: view)
     }
   }
 
   @Test
   func presetsListViewVisibilityEditing() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: PresetsListView.previewEditing)
-      }
+      TestSupport.assertSnapshot(matching: PresetsListView.previewEditing)
     }
   }
 
   @Test
   func presetsListViewPreview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: PresetsListView.preview)
-      }
+      TestSupport.assertSnapshot(matching: PresetsListView.preview)
     }
   }
 }

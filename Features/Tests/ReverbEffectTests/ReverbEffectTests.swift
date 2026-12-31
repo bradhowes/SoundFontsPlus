@@ -235,11 +235,9 @@ struct ReverbEffectTests {
   @Test
   func preview() throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: ReverbEffectView.preview)
-      }
+      TestSupport.assertSnapshot(matching: ReverbEffectView.preview)
     }
   }
 }

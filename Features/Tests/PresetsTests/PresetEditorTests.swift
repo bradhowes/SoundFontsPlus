@@ -15,6 +15,7 @@ import Tuning
   .dependencies {
     $0.defaultDatabase = TestSupport.testDatabase()
   },
+  .snapshots(record: .failed)
 )
 @MainActor
 struct PresetEditorTests {
@@ -185,11 +186,9 @@ struct PresetEditorTests {
     withDependencies {
       installApplicationFont()
       navigationBarTitleStyle()
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: PresetEditorView.preview)
-      }
+      TestSupport.assertSnapshot(matching: PresetEditorView.preview)
     }
   }
 }

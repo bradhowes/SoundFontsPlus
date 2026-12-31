@@ -25,11 +25,9 @@ struct SoundFontButtonTests {
   @Test
   func preview() async throws {
     withDependencies {
-      $0.defaultDatabase = previewDatabase()
+      $0.defaultDatabase = TestSupport.previewDatabase()
     } operation: {
-      withSnapshotTesting(record: .failed) {
-        TestSupport.assertSnapshot(matching: SoundFontButtonView.preview)
-      }
+      TestSupport.assertSnapshot(matching: SoundFontButtonView.preview)
     }
   }
 }

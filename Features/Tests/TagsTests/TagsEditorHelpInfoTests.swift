@@ -9,18 +9,18 @@ import TestSupport
 
 @testable import Tags
 
-@Suite()
+@Suite(
+  .snapshots(record: .failed)
+)
 @MainActor
 struct TagsEditorHelpInfoTests {
 
   @Test(arguments: TagsEditorHelpInfo.allCases)
   func helpInfo(_ candidate: TagsEditorHelpInfo) {
-    withSnapshotTesting(record: .failed) {
-      TestSupport.assertSnapshot(
-        matching: TestView(helpInfoItem: candidate),
-        tag: "\(candidate)"
-      )
-    }
+    TestSupport.assertSnapshot(
+      matching: TestView(helpInfoItem: candidate),
+      tag: "\(candidate)"
+    )
   }
 }
 
