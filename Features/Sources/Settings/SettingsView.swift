@@ -286,7 +286,8 @@ Change to limit traffic to a specific channel.
 """
           : """
 Only process traffic on MIDI channel \(store.midiChannel + 1).
-Adjust to change channel or decrement completely to allow any channel traffic.
+Adjust to change channel or decrement completely to allow any channel traffic. A MIDI traffic indicator will flash green if
+the MIDI traffic arrives over accepting MIDI channel. Otherwise it will flash yellow.
 """
         )
         .font(.settingsDescription)
