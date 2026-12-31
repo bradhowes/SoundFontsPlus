@@ -2,7 +2,6 @@
 
 public import AVFAudio.AVAudioUnitMIDIInstrument
 import BaseSupport
-public import Combine
 public import CoreMIDI
 import Models
 public import MorkAndMIDI
@@ -47,12 +46,41 @@ public final class MIDIMonitor: @unchecked Sendable {
 
   let midiInstrument: AVAudioUnitMIDIInstrument
 
-  /// Publisher of the state of the current connections established between the app and external MIDI devices.
-  @Published public var connectivity: [MIDI.SourceConnectionState]
-  /// Publisher of traffic info received from the MIDI system
-  @Published public var traffic: MIDITrafficStat?
-  /// Publisher of note ON/OFF commands that were sent to the synth
-  @Published public var notes: MIDINote?
+  /// State of the current connections established between the app and external MIDI devices. New streams start with
+  /// the current value.
+  private let connectivityBroadcast = AsyncBroadcast<[MIDI.SourceConnectionState]>([], replaysLatest: true)
+  /// Traffic info received from the MIDI system
+  private let trafficBroadcast = AsyncBroadcast<MIDITrafficStat>(replaysLatest: false)
+  /// Note ON/OFF commands that were sent to the synth
+  private let notesBroadcast = AsyncBroadcast<MIDINote>(replaysLatest: false)
+
+  /// The current state of the connections established between the app and external MIDI devices.
+  public var connectivity: [MIDI.SourceConnectionState] { connectivityBroadcast.value ?? [] }
+  /// The most recent traffic info received from the MIDI system
+  public var traffic: MIDITrafficStat? { trafficBroadcast.value }
+  /// The most recent note ON/OFF command sent to the synth
+  public var notes: MIDINote? { notesBroadcast.value }
+
+  /**
+   Obtain a stream of connection state changes. The stream starts with the current connection state.
+
+   - returns: new `AsyncStream` of connection states
+   */
+  public func connectivityChanges() -> AsyncStream<[MIDI.SourceConnectionState]> { connectivityBroadcast.stream() }
+
+  /**
+   Obtain a stream of MIDI traffic info.
+
+   - returns: new `AsyncStream` of traffic info
+   */
+  public func trafficEvents() -> AsyncStream<MIDITrafficStat> { trafficBroadcast.stream() }
+
+  /**
+   Obtain a stream of note ON/OFF commands sent to the synth. All values are buffered so that no note is lost.
+
+   - returns: new `AsyncStream` of note events
+   */
+  public func noteEvents() -> AsyncStream<MIDINote> { notesBroadcast.stream() }
 
   /// Task that watches for connection changes in the attached `MIDI` instance
   private var connectionEventsTask: Task<Void, Never>?
@@ -64,7 +92,6 @@ public final class MIDIMonitor: @unchecked Sendable {
    */
   public init(instrument: AVAudioUnitMIDIInstrument) {
     self.midiInstrument = instrument
-    self.connectivity = []
   }
 
   deinit {
@@ -83,7 +110,7 @@ public final class MIDIMonitor: @unchecked Sendable {
 
     // Obtain the stream now so that no connection events are missed before the task starts iterating.
     let connectionEvents = midi.connectionEvents()
-    connectivity = midi.sourceConnections
+    connectivityBroadcast.send(midi.sourceConnections)
     connectionEventsTask?.cancel()
     connectionEventsTask = Task { [weak self] in
       for await event in connectionEvents {
@@ -91,7 +118,7 @@ public final class MIDIMonitor: @unchecked Sendable {
         switch event {
         case .connected, .disconnected:
           log.debug("connection event: \(String(describing: event), privacy: .public)")
-          self.connectivity = midi.sourceConnections
+          self.connectivityBroadcast.send(midi.sourceConnections)
         case .activity:
           break
         }
@@ -175,7 +202,7 @@ extension MIDIMonitor {
     @Shared(.midiChannel) var midiChannel
     let accepted = midiChannel == -1 || midiChannel == Int(channel)
     if notify {
-      traffic = .init(id: source, channel: channel, accepted: accepted)
+      trafficBroadcast.send(.init(id: source, channel: channel, accepted: accepted))
     }
     return accepted
   }
@@ -183,14 +210,14 @@ extension MIDIMonitor {
   func noteOff(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel) {
       midiInstrument.stopNote(note, onChannel: channel)
-      notes = .off(Note(midi: note))
+      notesBroadcast.send(.off(Note(midi: note)))
     }
   }
 
   func noteOn(source: MIDIUniqueID, note: UInt8, velocity: UInt8, channel: UInt8) {
     if acceptsTraffic(source: source, channel: channel, notify: true) {
       midiInstrument.startNote(note, withVelocity: velocity, onChannel: channel)
-      notes = .on(Note(midi: note))
+      notesBroadcast.send(.on(Note(midi: note)))
     }
     // (note, velocity: connectionState.fixedVelocity ?? velocity)
     // keyboard.noteIsOn(note: note)

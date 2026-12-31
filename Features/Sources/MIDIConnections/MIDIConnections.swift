@@ -2,7 +2,6 @@
 
 import AVFAudio.AVAudioUnitSampler
 public import CasePaths
-import Combine
 public import ComposableArchitecture
 public import CoreMIDI
 public import FeatureSupport
@@ -101,7 +100,7 @@ public struct MIDIConnections {
       case .midiConnectionsChanged:
         return updateMIDIConnections(&state)
 
-      case .midiTrafficIndicator(.showMIDITraffic(let traffic)):
+      case .midiTrafficIndicator(.midiTrafficReceived(let traffic)):
         return updateMIDIChannel(&state, traffic: traffic)
 
       case .midiTrafficIndicator:
@@ -126,10 +125,10 @@ extension MIDIConnections {
   private func monitorMIDIConnections(_ state: inout State) -> Effect<Action> {
     guard let midiMonitor else { return .none }
 
-    // NOTE: the view expects the publisher to fire once after starting in order to fill the rows. If this is not guaranteed then
+    // NOTE: the view expects the stream to emit once after starting in order to fill the rows. If this is not guaranteed then
     // add a call to updateMIDIConnections()
     return .run { send in
-      for await _ in midiMonitor.$connectivity.values {
+      for await _ in midiMonitor.connectivityChanges() {
         await send(.midiConnectionsChanged)
       }
     }.cancellable(id: CancelId.midiConnectionsMonitorMIDIConnections)
@@ -237,11 +236,11 @@ public struct MIDIConnectionsView: View {
     .task {
       await store.send(.onAppear).finish()
     }
-    .onReceive(store.midiTrafficIndicator.midiTrafficPublisher) { traffic in
+    .onChange(of: store.midiTrafficIndicator.traffic) { _, traffic in
       // store.send(.sawMIDITraffic(traffic))
-      guard animating == nil else { return }
+      guard let traffic, animating == nil else { return }
       withAnimation(.smooth(duration: 0.5)) {
-        animating = traffic.id
+        animating = traffic.stat.id
       } completion: {
         withAnimation(.smooth(duration: 0.5)) {
           animating = nil

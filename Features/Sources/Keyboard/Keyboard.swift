@@ -4,7 +4,6 @@ import AsyncAlgorithms
 import AVFAudio.AVAudioUnit
 public import AVFAudio.AVAudioUnitMIDIInstrument
 public import CasePaths
-import Combine
 public import ComposableArchitecture
 public import FeatureSupport
 import SQLiteData
@@ -174,7 +173,7 @@ extension Keyboard {
     @Shared(.midiMonitor) var midiMonitor
     guard let midiMonitor else { return .none }
     return .run { send in
-      for await note in midiMonitor.$notes.values.compacted() {
+      for await note in midiMonitor.noteEvents() {
         await send(.visualizeMIDINote(note))
       }
     }.cancellable(id: CancelId.keyboardMonitorMIDINotes)

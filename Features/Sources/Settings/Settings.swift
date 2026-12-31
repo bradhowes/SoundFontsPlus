@@ -1,7 +1,6 @@
 // Copyright © 2025 Brad Howes. All rights reserved.
 
 public import CasePaths
-import Combine
 public import ComposableArchitecture
 public import FeatureSupport
 import FileImporter
@@ -344,7 +343,7 @@ extension Settings {
     @Shared(.midiMonitor) var midiMonitor
     guard let midiMonitor else { return .none }
     return .run { send in
-      for await _ in midiMonitor.$connectivity.values {
+      for await _ in midiMonitor.connectivityChanges() {
         await send(.midiConnectionsChanged)
       }
     }.cancellable(id: CancelId.settingsMonitorMIDIConnections)

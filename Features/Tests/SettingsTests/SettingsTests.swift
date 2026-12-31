@@ -47,6 +47,7 @@ struct SettingsTests {
     .dependencies {
       let midi = MIDIProvider.makeMIDI(clientName: "Test")
       $0.midiProvider = .init(midiProvider: { midi })
+      $0.date.now = Date(timeIntervalSince1970: 1_234_567_890)
     }
   )
   func initializeWithMidi() async throws {
@@ -62,7 +63,7 @@ struct SettingsTests {
         await store.receive(\.midiConnectionsChanged)
         midiMonitor?.noteOn(source: 123, note: 60, velocity: 64, channel: 0)
         let traffic = MIDITrafficStat(id: 123, channel: 0, accepted: true)
-        await store.receive(\.midiTrafficIndicator.showMIDITraffic, traffic)
+        await store.receive(\.midiTrafficIndicator.midiTrafficReceived, traffic)
         await store.send(.dismissButtonTapped)
       }
     }
