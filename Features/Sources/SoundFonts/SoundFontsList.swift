@@ -88,7 +88,7 @@ public struct SoundFontsList {
     case binding(BindingAction<State>)
     case cancelEffects
     case cancelSearchButtonTapped
-    case clearSearchTextField
+    case clearSearchTextFieldTapped
     case delegate(Delegate)
     case deleteModeCancelButtonTapped
     case deleteModeDeleteButtonTapped
@@ -104,7 +104,7 @@ public struct SoundFontsList {
     case searchTextChanged(String)
     case selectedIsNowActivated
     case showActiveSoundFont
-    case updateFetchAllQuery
+    case fetchAllQueryChanged
 
     @CasePathable
     public enum Delegate {
@@ -128,7 +128,7 @@ public struct SoundFontsList {
       case .activeTagIdChanged(let tagId): activeTagIdChanged(&state, tagId: tagId)
       case .binding: .none
       case .cancelSearchButtonTapped: dismissSearch(&state)
-      case .clearSearchTextField: searchTextChanged(&state, searchText: "")
+      case .clearSearchTextFieldTapped: searchTextChanged(&state, searchText: "")
       case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .deleteModeCancelButtonTapped: deleteModeCancelButtonTapped(&state)
@@ -138,6 +138,7 @@ public struct SoundFontsList {
         deleteSoundFontConfirmed(&state, soundFontInfo: soundFontInfo)
       case .destination(.presented(.alert(.deleteSoundFontCollectionConfirmed(let soundFontInfos)))):
         deleteSoundFontCollectionConfirmed(&state, soundFontInfos: soundFontInfos)
+      case .fetchAllQueryChanged: updateFetchAllQuery(&state)
       case let .fullStateChanged(tagId, soundFontId): fullStateChanged(&state, tagId: tagId, soundFontId: soundFontId)
       case .headerDoubleTapped: headerDoubleTapped(&state)
       case .importFinished: updateFetchAllQuery(&state)
@@ -150,7 +151,6 @@ public struct SoundFontsList {
       case .searchTextChanged(let value): searchTextChanged(&state, searchText: value)
       case .selectedIsNowActivated: selectedIsNowActivated(&state)
       case .showActiveSoundFont: showActiveSoundFont(&state)
-      case .updateFetchAllQuery: updateFetchAllQuery(&state)
       }
     }
     .forEach(\.rows, action: \.rows) {
@@ -382,7 +382,7 @@ extension SoundFontsList {
     .run { [$hideBuiltinFonts] send in
       var stateMonitor = StateMonitor { $hideBuiltinFonts.wrappedValue }
       for await _ in $hideBuiltinFonts.publisher.values where stateMonitor.changed() {
-        await send(.updateFetchAllQuery)
+        await send(.fetchAllQueryChanged)
       }
     }.cancellable(id: CancelId.soundFontsListMonitorFetchAllQueryOptions)
   }
@@ -524,7 +524,7 @@ public struct SoundFontsListView: View {
             .transition(.slide)
             .bind($store.focusedField, to: $focusedField)
             .clearButton {
-              store.send(.clearSearchTextField)
+              store.send(.clearSearchTextFieldTapped)
             }
           Spacer()
           Button {

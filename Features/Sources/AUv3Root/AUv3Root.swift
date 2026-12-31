@@ -241,7 +241,7 @@ extension AUv3Root {
   private func destinationDismissed(_ state: inout State) -> Effect<Action> {
     switch state.destination {
     case .presetEditor(let editor): presetEditorDismissed(&state, editor: editor)
-    case .settings: .send(.presetsList(.updateFetchAllQuery))
+    case .settings: .send(.presetsList(.fetchAllQueryChanged))
     case .soundFontEditor(let editor): soundFontEditorDismissed(&state, editor: editor)
     default: .none
     }
@@ -349,7 +349,7 @@ extension AUv3Root {
     if editor.preset.id == state.presetsList.activePresetId {
       refreshFullState(state)
     }
-    return .send(.presetsList(.updateFetchAllQuery))
+    return .send(.presetsList(.fetchAllQueryChanged))
   }
 
   private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?, deleted: SoundFont.ID?) -> Effect<Action> {

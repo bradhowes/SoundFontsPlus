@@ -45,9 +45,9 @@ struct PresetButtonTests {
       $0.defaultDatabase = TestSupport.testDatabase(seeder: TestSupport.addMockPresets)
     }
   )
-  func toggleVisibility() async throws {
+  func visibilityToggled() async throws {
     let store = store()
-    await store.send(\.toggleVisibility) {
+    await store.send(\.visibilityToggled) {
       $0.kind = .hidden
     }
   }

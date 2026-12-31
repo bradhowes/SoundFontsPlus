@@ -9,7 +9,7 @@ public import ComposableArchitecture
  process-wide table, keyed by the cancellation ID and the navigation path of the reducer that created the effect. A root
  store has an empty navigation path, so if `AUv3Root` were the root reducer, an effect started with `cancelInFlight: true`
  in one instance would cancel the same effect in every other instance. For example, the second instance's
- `PresetsList.updateFetchAllQuery` would cancel the first instance's database query, leaving its presets list empty.
+ `PresetsList.fetchAllQueryChanged` would cancel the first instance's database query, leaving its presets list empty.
 
  Hosting `AUv3Root` via `ifLet` adds the instance's unique `AUv3Root.State.id` to the navigation path of every effect
  that it and its child features create, so cancellation IDs no longer collide between instances.

@@ -50,13 +50,13 @@ public struct TagsList {
     case cancelEffects
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
+    case fetchAllQueryChanged
     case fullStateChanged(Tag.ID)
     case importFinished
     case onAppear
     case tagInfoButtonTapped(TagInfo)
     case tagInfoDeleteTapped(TagInfo)
     case tagInfoEditTapped(TagInfo?)
-    case updateFetchAllQuery
 
     @CasePathable
     public enum Delegate {
@@ -76,13 +76,13 @@ public struct TagsList {
       case .delegate: .none
       case .destination(.dismiss): .none
       case .destination(.presented(.alert(.deleteTagConfirmed(let tagInfo)))): deleteTagConfirmed(&state, tagInfo: tagInfo)
+      case .fetchAllQueryChanged: updateFetchAllQuery(&state)
       case .fullStateChanged(let tagId): fullStateChanged(&state, tagId: tagId)
       case .importFinished: importFinished(&state)
       case .onAppear: onAppear(&state)
       case .tagInfoButtonTapped(let tagInfo): tagInfoButtonTapped(&state, tagInfo: tagInfo)
       case .tagInfoDeleteTapped(let tagInfo): tagInfoDeleteTapped(&state, tagInfo: tagInfo)
       case .tagInfoEditTapped(let tagInfo): tagInfoEditTapped(&state, tagInfo: tagInfo)
-      case .updateFetchAllQuery: updateFetchAllQuery(&state)
       }
     }
     .ifLet(\.destination, action: \.destination)
@@ -152,7 +152,7 @@ extension TagsList {
       for await _ in $hideEmptyTags.publisher.merge(with: $hideBuiltinFonts.publisher).values where stateMonitor.changed() {
         // We could do the update here directly, but the additional reducer activity allows us to easily test that the monitoring
         // worked.
-        await send(.updateFetchAllQuery)
+        await send(.fetchAllQueryChanged)
       }
     }.cancellable(id: CancelId.tagsListMonitorFetchAllQueryOptions)
   }

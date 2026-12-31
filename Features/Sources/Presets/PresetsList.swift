@@ -100,11 +100,12 @@ public struct PresetsList {
     case binding(BindingAction<State>)
     case cancelEffects
     case cancelSearchButtonTapped
-    case clearScrollToTarget
-    case clearSearchTextField
+    case scrollToTargetCompleted
+    case clearSearchTextFieldTapped
     case delegate(Delegate)
     case destination(PresentationAction<Destination.Action>)
     case editingVisibilityChanged(Bool)
+    case fetchAllQueryChanged
     case fullStateChanged(SoundFont.ID, Preset.ID)
     case onAppear
     case presetSourceChanged(PresetSource?)
@@ -114,7 +115,6 @@ public struct PresetsList {
     case sectionHeaderIndexTapped(String)
     case showPresetDelayed(Preset.ID)
     case showPresetNow(Preset.ID)
-    case updateFetchAllQuery
 
     @CasePathable
     public enum Delegate {
@@ -140,8 +140,7 @@ public struct PresetsList {
       return switch action {
       case .binding: .none
       case .cancelSearchButtonTapped: dismissSearch(&state)
-      case .clearSearchTextField: searchTextChanged(&state, searchText: "")
-      case .clearScrollToTarget: clearScrollToTarget(&state)
+      case .clearSearchTextFieldTapped: searchTextChanged(&state, searchText: "")
       case .cancelEffects: .merge(CancelId.allCases.map { .cancel(id: $0) })
       case .delegate: .none
       case .destination(.dismiss): .none
@@ -149,10 +148,12 @@ public struct PresetsList {
         deleteFavoriteConfirmed(&state, presetId: presetId)
       case .destination(.presented(.alert(.hidePresetConfirmed(let presetId)))): hidePresetConfirmed(&state, presetId: presetId)
       case .editingVisibilityChanged(let editing): editingVisibilityChanged(&state, editing: editing)
+      case .fetchAllQueryChanged: updateFetchAllQuery(&state, showActive: false)
       case let .fullStateChanged(soundFontId, presetId): fullStateChanged(&state, soundFontId: soundFontId, presetId: presetId)
       case .onAppear: onAppear(&state)
       case .presetSourceChanged(let presetSource): presetSourceChanged(&state, presetSource: presetSource)
       case .rowsSourceUpdated(let sourceUpdate): rowsSourceUpdated(&state, sourceUpdate: sourceUpdate)
+      case .scrollToTargetCompleted: clearScrollToTarget(&state)
       case .searchTextChanged(let value): searchTextChanged(&state, searchText: value)
       case let .sections(.element(id: sectionId, action: .delegate(action))):
         processSectionAction(&state, sectionId: sectionId, action: action)
@@ -160,7 +161,6 @@ public struct PresetsList {
       case .sectionHeaderIndexTapped(let title): sectionHeaderIndexTapped(&state, title: title)
       case .showPresetDelayed(let presetId): showPresetDelayed(&state, presetId: presetId)
       case .showPresetNow(let presetId): showPresetNow(&state, presetId: presetId)
-      case .updateFetchAllQuery: updateFetchAllQuery(&state, showActive: false)
       }
     }
     .forEach(\.sections, action: \.sections) {
@@ -286,7 +286,7 @@ extension PresetsList {
         .merge(with: $showOnlyFavorites.publisher, $starFavoriteNames.publisher, $sortPresetsByName.publisher)
         .values where stateMonitor.changed() {
         log.info("monitorFetchAllQueryOptions - state changed")
-        await send(.updateFetchAllQuery)
+        await send(.fetchAllQueryChanged)
       }
     }.cancellable(id: CancelId.presetsListMonitorFetchAllQueryOptions, cancelInFlight: true)
   }
@@ -502,7 +502,7 @@ public struct PresetsListView: View {
             .transition(.slide)
             .bind($store.focusedField, to: $focusedField)
             .clearButton {
-              store.send(.clearSearchTextField)
+              store.send(.clearSearchTextFieldTapped)
             }
           Spacer()
           Button {
@@ -580,7 +580,7 @@ public struct PresetsListView: View {
           proxy.scrollTo(sectionId, anchor: .top)
         }
       }
-      store.send(.clearScrollToTarget)
+      store.send(.scrollToTargetCompleted)
     }
   }
 }

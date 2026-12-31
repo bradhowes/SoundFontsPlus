@@ -43,7 +43,7 @@ struct TagsListTests {
     let store = TestStore(initialState: TagsList.State(activeTagId: activeTagId)) { TagsList() }
 
     await store.send(\.onAppear)
-//    // await store.receive(\.updateFetchAllQuery)
+//    // await store.receive(\.fetchAllQueryChanged)
 //    await store.withExhaustivity(.off(showSkippedAssertions: false)) {
 //      await store.receive(\.rowsUpdated)
 //    }
@@ -170,15 +170,15 @@ struct TagsListTests {
     try await initialized(makeTag: true, tagFont: false) { store in
       #expect(store.state.tagInfos.count == 6)
       $hideBuiltinFonts.withLock { $0 = true }
-      await store.receive(\.updateFetchAllQuery)
+      await store.receive(\.fetchAllQueryChanged)
       try await store.state.$tagInfos.load()
       #expect(store.state.tagInfos.count == 6)
       $hideEmptyTags.withLock { $0 = true }
-      await store.receive(\.updateFetchAllQuery)
+      await store.receive(\.fetchAllQueryChanged)
       try await store.state.$tagInfos.load()
       #expect(store.state.tagInfos.count == 4)
       $hideBuiltinFonts.withLock { $0 = false }
-      await store.receive(\.updateFetchAllQuery)
+      await store.receive(\.fetchAllQueryChanged)
       try await store.state.$tagInfos.load()
       #expect(store.state.tagInfos.count == 5)
     }

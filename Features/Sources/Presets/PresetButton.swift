@@ -31,7 +31,7 @@ public struct PresetButton {
 
   public enum Action {
     case delegate(Delegate)
-    case toggleVisibility
+    case visibilityToggled
 
     @CasePathable
     public enum Delegate {
@@ -49,14 +49,14 @@ public struct PresetButton {
     Reduce<State, Action> { state, action in
       switch action {
       case .delegate: .none
-      case .toggleVisibility: toggleVisibility(&state)
+      case .visibilityToggled: visibilityToggled(&state)
       }
     }
   }
 }
 
 extension PresetButton {
-  private func toggleVisibility(_ state: inout State) -> Effect<Action> {
+  private func visibilityToggled(_ state: inout State) -> Effect<Action> {
     if var preset = Preset.with(id: state.id) {
       preset.toggleVisibility()
       state.kind = preset.kind
@@ -80,7 +80,7 @@ public struct PresetButtonView: View {
 
   public var body: some View {
     Button {
-      store.send(editingVisibility ? .toggleVisibility : .delegate(.presetButtonTapped(store.id)), animation: .default)
+      store.send(editingVisibility ? .visibilityToggled : .delegate(.presetButtonTapped(store.id)), animation: .default)
     } label: {
       HStack {
         if editingVisibility {

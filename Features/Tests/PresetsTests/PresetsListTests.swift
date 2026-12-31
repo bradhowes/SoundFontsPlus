@@ -165,7 +165,7 @@ struct PresetsListTests {
         ]
       }
 
-      await store.send(.clearSearchTextField) {
+      await store.send(.clearSearchTextFieldTapped) {
         $0.searchText = ""
         $0.sections = [
           .init(

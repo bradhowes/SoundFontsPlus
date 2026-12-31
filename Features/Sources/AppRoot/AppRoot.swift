@@ -419,11 +419,11 @@ extension AppRoot {
   private func presetEditorDismissed(_ state: inout State, editor: PresetEditor.State) -> Effect<Action> {
     if editor.preset.id == state.presetsList.activePresetId {
       return .merge(
-        .send(.presetsList(.updateFetchAllQuery)),
+        .send(.presetsList(.fetchAllQueryChanged)),
         .send(.toolBar(.activePresetIdChanged(state.presetsList.activePresetId)))
       )
     }
-    return .send(.presetsList(.updateFetchAllQuery))
+    return .send(.presetsList(.fetchAllQueryChanged))
   }
 
   private func presetSourceChanged(_ state: inout State, presetSource: PresetSource?, deleted: SoundFont.ID?) -> Effect<Action> {

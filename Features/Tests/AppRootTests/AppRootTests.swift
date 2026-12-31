@@ -401,7 +401,7 @@ struct AppRootTests {
       }
 
       await store.receive(\.appReview.ask)
-      await store.receive(\.presetsList.updateFetchAllQuery)
+      await store.receive(\.presetsList.fetchAllQueryChanged)
       await store.receive(\.toolBar.activePresetIdChanged, 1)
       await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: PresetInfo.visible(for: 1), showActive: false))
     }
@@ -418,7 +418,7 @@ struct AppRootTests {
         $0.destination = nil
       }
       await store.receive(\.appReview.ask)
-      // await store.receive(\.presetsList.updateFetchAllQuery)
+      // await store.receive(\.presetsList.fetchAllQueryChanged)
       // await store.receive(\.presetsList, .rowsUpdated(presets: Preset.visible(for: 1), showActive: false))
     }
   }

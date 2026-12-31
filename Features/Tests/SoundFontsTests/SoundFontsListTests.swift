@@ -373,7 +373,7 @@ struct SoundFontsListTests {
       await store.send(.searchTextChanged("no")) { $0.searchText = "no" }
       await store.receive(\.rowsSourceUpdated) { $0.rows = [] }
 
-      await store.send(.clearSearchTextField) { $0.searchText = "" }
+      await store.send(.clearSearchTextFieldTapped) { $0.searchText = "" }
       await store.receive(\.rowsSourceUpdated) { $0.rows = rows }
 
       await store.send(.cancelSearchButtonTapped) {

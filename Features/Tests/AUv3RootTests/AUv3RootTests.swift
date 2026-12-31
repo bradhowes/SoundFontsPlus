@@ -160,7 +160,7 @@ struct AUv3RootTests {
         $0.destination = nil
       }
 
-      await store.receive(\.presetsList.updateFetchAllQuery)
+      await store.receive(\.presetsList.fetchAllQueryChanged)
       await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
     }
   }
@@ -174,7 +174,7 @@ struct AUv3RootTests {
       await store.send(\.destination.dismiss) {
         $0.destination = nil
       }
-      await store.receive(\.presetsList.updateFetchAllQuery)
+      await store.receive(\.presetsList.fetchAllQueryChanged)
       await store.receive(\.presetsList.rowsSourceUpdated, .init(presets: [], showActive: false))
     }
   }
