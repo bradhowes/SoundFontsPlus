@@ -482,7 +482,6 @@ extension PresetsList.Destination.State: _EphemeralState { public typealias Acti
 public struct PresetsListView: View {
   @Bindable private var store: StoreOf<PresetsList>
   @FocusState private var focusedField: PresetsList.State.Field?
-  @GestureState private var dragLocation: CGPoint = .zero
   @Shared(.showPresetIndexView) private var showPresetIndexView
 
   public init(store: StoreOf<PresetsList>) {
@@ -533,25 +532,11 @@ public struct PresetsListView: View {
             VStack {
               ViewThatFits(in: [.vertical]) {
                 ForEach(1...4, id: \.self) { stride in
-                  VStack(spacing: 0) {
-                    if store.sections.count > 2 {
-                      ForEach(store.sections.map(\.indexKey).striding(by: stride), id: \.self) { title in
-                        SectionIndexTitleView(title: title)
-                          .font(.caption)
-                          .foregroundStyle(Color.gray)
-                          .padding([.leading, .trailing], 8)
-                          .containerShape(Rectangle())
-                          .clipShape(.rect)
-                          .background(dragObserver(title: title))
-                      }
-                    }
+                  SectionIndexView(
+                    titles: store.sections.count > 2 ? Array(store.sections.map(\.indexKey).striding(by: stride)) : []
+                  ) { title in
+                    store.send(.sectionHeaderIndexTapped(title))
                   }
-                  .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                      .updating($dragLocation) { value, state, _ in
-                        state = value.location
-                      }
-                  )
                   .padding([.top, .bottom], 8)
                   .background(
                     Color.white.opacity(0.1),
@@ -582,21 +567,6 @@ public struct PresetsListView: View {
     .alert($store.scope(state: \.destination?.alert, action: \.destination.alert))
   }
 
-  private func dragObserver(title: String) -> some View {
-    GeometryReader { geometry in
-      dragObserver(geometry: geometry, title: title)
-    }
-  }
-
-  private func dragObserver(geometry: GeometryProxy, title: String) -> some View {
-    if geometry.frame(in: .global).contains(dragLocation) {
-      DispatchQueue.main.async {
-        store.send(.sectionHeaderIndexTapped(title))
-      }
-    }
-    return Rectangle().fill(Color.clear)
-  }
-
   private func doScrollTo(proxy: ScrollViewProxy) {
     if let value = store.scrollToTarget {
       switch value {
@@ -612,6 +582,55 @@ public struct PresetsListView: View {
       }
       store.send(.clearScrollToTarget)
     }
+  }
+}
+
+/**
+ Vertical strip of section index titles. Dragging over the strip reports the title under the touch via `onSelect`. Title
+ frames are recorded as they change, and the hit-test runs in the gesture handler so no action is sent during view
+ evaluation. Each instance keeps its own frames, so the alternate strides measured by `ViewThatFits` do not interfere.
+ */
+private struct SectionIndexView: View {
+  let titles: [String]
+  let onSelect: (String) -> Void
+
+  @State private var titleFrames: [String: CGRect] = [:]
+  @State private var selectedTitle: String?
+
+  private nonisolated static let coordinateSpaceName = "SectionIndexView"
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ForEach(titles, id: \.self) { title in
+        SectionIndexTitleView(title: title)
+          .font(.caption)
+          .foregroundStyle(Color.gray)
+          .padding([.leading, .trailing], 8)
+          .containerShape(Rectangle())
+          .clipShape(.rect)
+          .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .named(Self.coordinateSpaceName))
+          } action: { frame in
+            titleFrames[title] = frame
+          }
+      }
+    }
+    .coordinateSpace(.named(Self.coordinateSpaceName))
+    .gesture(
+      DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.coordinateSpaceName))
+        .onChanged { value in
+          // Only report when the touch moves onto a different title to avoid flooding the store with duplicates.
+          guard
+            let title = titles.first(where: { titleFrames[$0]?.contains(value.location) == true }),
+            title != selectedTitle
+          else { return }
+          selectedTitle = title
+          onSelect(title)
+        }
+        .onEnded { _ in
+          selectedTitle = nil
+        }
+    )
   }
 }
 
