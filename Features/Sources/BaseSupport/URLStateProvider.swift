@@ -82,36 +82,42 @@ extension DependencyValues {
 
   private enum URLStateProviderKey: DependencyKey {
 
-    static let liveValue = URLStateProvider { url in
-      @Dependency(\.fileManager) var fileManager
-      let values = try? url.resourceValues(forKeys: URLStateProvider.resourceKeys)
-      return .init(
-        fileExists: fileManager.fileExists(url),
-        isUbiquitousItem: values?.isUbiquitousItem ?? false,
-        ubiquitousItemDownloadingStatus: values?.ubiquitousItemDownloadingStatus,
-        ubiquitousItemIsDownloading: values?.ubiquitousItemIsDownloading,
-        ubiquitousItemDownloadingError: values?.ubiquitousItemDownloadingError
-      )
+    static var liveValue: URLStateProvider {
+      .init { url in
+        @Dependency(\.fileManager) var fileManager
+        let values = try? url.resourceValues(forKeys: URLStateProvider.resourceKeys)
+        return .init(
+          fileExists: fileManager.fileExists(url),
+          isUbiquitousItem: values?.isUbiquitousItem ?? false,
+          ubiquitousItemDownloadingStatus: values?.ubiquitousItemDownloadingStatus,
+          ubiquitousItemIsDownloading: values?.ubiquitousItemIsDownloading,
+          ubiquitousItemDownloadingError: values?.ubiquitousItemDownloadingError
+        )
+      }
     }
 
-    static let previewValue = URLStateProvider { _ in
-      return .init(
-        fileExists: false,
-        isUbiquitousItem: false,
-        ubiquitousItemDownloadingStatus: nil,
-        ubiquitousItemIsDownloading: nil,
-        ubiquitousItemDownloadingError: nil,
-      )
+    static var previewValue: URLStateProvider {
+      .init { _ in
+        .init(
+          fileExists: false,
+          isUbiquitousItem: false,
+          ubiquitousItemDownloadingStatus: nil,
+          ubiquitousItemIsDownloading: nil,
+          ubiquitousItemDownloadingError: nil,
+        )
+      }
     }
 
-    static let testValue = URLStateProvider { _ in
-      return .init(
-        fileExists: false,
-        isUbiquitousItem: false,
-        ubiquitousItemDownloadingStatus: nil,
-        ubiquitousItemIsDownloading: nil,
-        ubiquitousItemDownloadingError: nil,
-      )
+    static var testValue: URLStateProvider {
+      .init { _ in
+        .init(
+          fileExists: false,
+          isUbiquitousItem: false,
+          ubiquitousItemDownloadingStatus: nil,
+          ubiquitousItemIsDownloading: nil,
+          ubiquitousItemDownloadingError: nil,
+        )
+      }
     }
   }
 }
