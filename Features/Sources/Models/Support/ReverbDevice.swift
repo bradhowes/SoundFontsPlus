@@ -43,8 +43,8 @@ extension ReverbDevice: DependencyKey {
     )
   }
 
-  public static let previewValue: Self = .init(effect: nil) { _, _ in }
-  public static let testValue: Self = .init(effect: nil) { _, _ in }
+  public static var previewValue: Self { .init(effect: nil) { _, _ in } }
+  public static var testValue: Self { .init(effect: nil) { _, _ in } }
 }
 
 private let log: Logger = .init(category: "ReverbDevice")
