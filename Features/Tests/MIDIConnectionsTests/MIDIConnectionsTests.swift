@@ -164,4 +164,32 @@ struct MIDIConnectionsTests {
       }
     }
   }
+
+  /// "Channel 1" row shows the accent color for traffic that passes the `midiChannel` filter.
+  @Test
+  func previewHighlightsAcceptedTraffic() async throws {
+    withDependencies {
+      $0.defaultDatabase = previewDatabase(fonts: [])
+    } operation: {
+      withSnapshotTesting(record: .failed) {
+        TestSupport.assertSnapshot(
+          matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: true))
+        )
+      }
+    }
+  }
+
+  /// "Channel 1" row shows orange for traffic on a channel that the `midiChannel` filter rejects.
+  @Test
+  func previewHighlightsRejectedTraffic() async throws {
+    withDependencies {
+      $0.defaultDatabase = previewDatabase(fonts: [])
+    } operation: {
+      withSnapshotTesting(record: .failed) {
+        TestSupport.assertSnapshot(
+          matching: MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: false))
+        )
+      }
+    }
+  }
 }

@@ -172,10 +172,24 @@ extension MIDIConnections {
 
 public struct MIDIConnectionsView: View {
   private var store: StoreOf<MIDIConnections>
-  @State private var animating: MIDIUniqueID?
+  /// The traffic currently being highlighted, if any. Holds the full stat so the row can show whether the traffic was
+  /// accepted (channel matches `midiChannel` or any channel is allowed) or rejected.
+  @State private var animating: MIDITrafficStat?
 
   public init(store: StoreOf<MIDIConnections>) {
+    self.init(store: store, highlighting: nil)
+  }
+
+  /**
+   Create a view that starts out highlighting a row as if it had just seen MIDI traffic. Used by previews and snapshot
+   tests to render the highlight colors, which are otherwise only visible mid-animation.
+
+   - parameter store: the store to use
+   - parameter highlighting: the traffic to show as highlighted, or nil for none
+   */
+  init(store: StoreOf<MIDIConnections>, highlighting: MIDITrafficStat?) {
     self.store = store
+    self._animating = State(initialValue: highlighting)
   }
 
   public var body: some View {
@@ -240,7 +254,7 @@ public struct MIDIConnectionsView: View {
       // store.send(.sawMIDITraffic(traffic))
       guard let traffic, animating == nil else { return }
       withAnimation(.smooth(duration: 0.5)) {
-        animating = traffic.stat.id
+        animating = traffic.stat
       } completion: {
         withAnimation(.smooth(duration: 0.5)) {
           animating = nil
@@ -249,11 +263,18 @@ public struct MIDIConnectionsView: View {
     }
   }
 
+  /// Name color for a row: accent when it has accepted traffic, orange (as in the MIDI traffic indicator) when its
+  /// traffic is on a channel that is being filtered out, otherwise the normal text color.
+  private func trafficColor(for row: MIDIConnectionRow) -> Color {
+    guard let animating, animating.id == row.id else { return .primary }
+    return animating.accepted ? .mainAccentColor : .orange
+  }
+
   @ViewBuilder
   private func rowContent(_ row: MIDIConnectionRow) -> some View {
     Text("\(row.displayName)")
       .frame(maxWidth: .infinity, alignment: .leading)
-      .foregroundStyle(animating == row.id ? Color.mainAccentColor : .primary)
+      .foregroundStyle(trafficColor(for: row))
 
     Text(row.channel == 255 ? "-" : "\(row.channel + 1)")
       .frame(maxWidth: .infinity)
@@ -304,111 +325,120 @@ private let log: Logger = .init(category: "MIDIConnections")
 #if DEBUG
 
 extension MIDIConnectionsView {
-  static var preview: some View {
+  static var preview: some View { preview(highlighting: nil) }
+
+  /**
+   Preview with sample rows.
+
+   - parameter highlighting: traffic to show as highlighted (see ``init(store:highlighting:)``)
+   */
+  static func preview(highlighting: MIDITrafficStat?) -> some View {
     navigationBarTitleStyle()
     return VStack {
       MIDIConnectionsView(
-        store: Store(
-          initialState: .init(
-            rows: [
-              MIDIConnectionRow(
-                id: 1,
-                displayName: "No channel",
-                channel: MIDIConnectionRow.unknownChannel,
-                fixedVolume: MIDIConnectionRow.disabledFixedVolume,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 2,
-                displayName: "Channel 1",
-                channel: 0,
-                fixedVolume: 127,
-                autoConnect: false
-              ),
-              MIDIConnectionRow(
-                id: 3,
-                displayName: "This is a really long name",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 4,
-                displayName: "Device 4",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: false
-              ),
-              MIDIConnectionRow(
-                id: 5,
-                displayName: "Device 5",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 6,
-                displayName: "Device 6",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 7,
-                displayName: "Device 7",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 8,
-                displayName: "Device 8",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 9,
-                displayName: "Device 9",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 10,
-                displayName: "Device 10",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 11,
-                displayName: "Device 11",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 12,
-                displayName: "Device 12",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              ),
-              MIDIConnectionRow(
-                id: 13,
-                displayName: "Device 13",
-                channel: 1,
-                fixedVolume: 126,
-                autoConnect: true
-              )
-            ]
-          )
-        ) {
+        store: Store(initialState: .init(rows: previewRows)) {
           MIDIConnections()
-        }
+        },
+        highlighting: highlighting
       )
     }
+  }
+
+  /// Sample rows for previews and snapshot tests
+  private static var previewRows: [MIDIConnectionRow] {
+    [
+      MIDIConnectionRow(
+        id: 1,
+        displayName: "No channel",
+        channel: MIDIConnectionRow.unknownChannel,
+        fixedVolume: MIDIConnectionRow.disabledFixedVolume,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 2,
+        displayName: "Channel 1",
+        channel: 0,
+        fixedVolume: 127,
+        autoConnect: false
+      ),
+      MIDIConnectionRow(
+        id: 3,
+        displayName: "This is a really long name",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 4,
+        displayName: "Device 4",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: false
+      ),
+      MIDIConnectionRow(
+        id: 5,
+        displayName: "Device 5",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 6,
+        displayName: "Device 6",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 7,
+        displayName: "Device 7",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 8,
+        displayName: "Device 8",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 9,
+        displayName: "Device 9",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 10,
+        displayName: "Device 10",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 11,
+        displayName: "Device 11",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 12,
+        displayName: "Device 12",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      ),
+      MIDIConnectionRow(
+        id: 13,
+        displayName: "Device 13",
+        channel: 1,
+        fixedVolume: 126,
+        autoConnect: true
+      )
+    ]
   }
 }
 
@@ -418,6 +448,22 @@ extension MIDIConnectionsView {
     $0.defaultDatabase = previewDatabase(fonts: [])
   }
   MIDIConnectionsView.preview
+}
+
+#Preview("Accepted traffic") {
+  // swiftlint:disable:next redundant_discardable_let
+  let _ = prepareDependencies {
+    $0.defaultDatabase = previewDatabase(fonts: [])
+  }
+  MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: true))
+}
+
+#Preview("Rejected traffic") {
+  // swiftlint:disable:next redundant_discardable_let
+  let _ = prepareDependencies {
+    $0.defaultDatabase = previewDatabase(fonts: [])
+  }
+  MIDIConnectionsView.preview(highlighting: .init(id: 2, channel: 0, accepted: false))
 }
 
 #endif // DEBUG
