@@ -88,6 +88,7 @@ public struct Settings {
     public var keyWidth: Double
     public var currentSection: SectionId = .presets
     public var scrollTo: SectionId?
+    public let hasMIDI: Bool
 
     @ObservationStateIgnored
     @Shared(.backgroundProcessing) public var backgroundProcessing
@@ -157,6 +158,7 @@ public struct Settings {
       self.copyFileWhenInstalling = copyFileWhenInstalling
       @Shared(.disableIdleTimer) var disableIdleTimer
       self.disableIdleTimer = disableIdleTimer
+      self.hasMIDI = midi != nil
 
       self.midiDevicesConnected = makeConnectedString()
     }

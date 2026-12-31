@@ -20,9 +20,6 @@ public struct SettingsView: View {
   @State private var changingKeyWidth: Bool = false
   @State private var beingDismissed = false
 
-  @Dependency(\.fileManager) private var fileManager
-  @Dependency(\.midiProvider) private var midiProvider
-
   private let isAUv3: Bool
   private var isApp: Bool { !isAUv3 }
   private let showFakeKeyboard: Bool
@@ -45,7 +42,7 @@ public struct SettingsView: View {
           PresetsSection(store: store, isApp: isApp)
           if isApp {
             KeyboardSection(store: store, showFakeKeyboard: showFakeKeyboard)
-            if midiProvider.midi() != nil {
+            if store.hasMIDI {
               MIDISection(store: store)
             }
           }
