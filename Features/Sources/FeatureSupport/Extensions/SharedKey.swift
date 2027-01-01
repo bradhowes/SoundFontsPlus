@@ -28,6 +28,10 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
   public static var tagsListVisible: Self { Self[.appStorage("tagsListVisible"), default: false] }
 }
 
+extension SharedKey where Self == AppStorageKey<ColorSchemeBehavior>.Default {
+  public static var colorSchemeBehavior: Self { Self[.appStorage("colorSchemeBehavior"), default: .dark] }
+}
+
 // MARK: - AppStorage Double settings
 
 extension SharedKey where Self == AppStorageKey<Double>.Default {

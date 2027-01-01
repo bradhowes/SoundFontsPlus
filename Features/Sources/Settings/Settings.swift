@@ -15,7 +15,7 @@ public import Tuning
 @Reducer
 public struct Settings {
 
-  public enum SectionId: Equatable, Hashable, Identifiable, CaseIterable, Sendable {
+  public enum SectionId: CaseIterable, Equatable, Hashable, Identifiable, Sendable {
     public var id: Self { self }
 
     case presets
@@ -44,7 +44,7 @@ public struct Settings {
       case .keys: "Keys"
       case .midi: "MIDI"
       case .tuning: "Tuning"
-      case .app: "App"
+      case .app: isAUv3 ? "AUv3" : "App"
       case .about: "About"
       }
     }
@@ -72,6 +72,7 @@ public struct Settings {
 
   public struct SharedStateAttributes: Equatable {
     @Shared(.backgroundProcessing) public var backgroundProcessing
+    @Shared(.colorSchemeBehavior) var colorSchemeBehavior
     @Shared(.duckOtherApps) public var duckOtherApps
     @Shared(.favoritesOnTop) public var favoritesOnTop
     @Shared(.favoriteSymbolName) public var favoriteSymbolName
