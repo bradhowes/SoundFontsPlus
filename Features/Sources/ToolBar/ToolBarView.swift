@@ -20,16 +20,14 @@ public struct ToolBarView: View {
   private var keyboardShiftButtonWidth: CGFloat { 28 }
   private let maxCompactBarWidth: CGFloat = 440 // iPhone 17 Pro Max
   private let rowHeight: CGFloat = 28
-  private let isAUv3: Bool
 
-  private var isApp: Bool { !isAUv3 }
+  private var isApp: Bool { !store.isAUv3 }
   private var height: CGFloat { rowHeight }
 
   @State private var animationState: AnimationState = .init()
 
-  public init(store: StoreOf<ToolBar>, isAUv3: Bool) {
+  public init(store: StoreOf<ToolBar>) {
     self.store = store
-    self.isAUv3 = isAUv3
   }
 
   public var body: some View {
@@ -338,7 +336,7 @@ extension ToolBarView {
 
       var body: some View {
         VStack(spacing: 0) {
-          ToolBarView(store: store, isAUv3: false)
+          ToolBarView(store: store)
           KeyboardView(store: Store(initialState: .init()) { Keyboard() })
         }
         .task {

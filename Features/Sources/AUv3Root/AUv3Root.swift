@@ -177,7 +177,7 @@ public struct AUv3Root {
 extension AUv3Root {
 
   /**
-   Create and return new instance of AppRoot store after first establishing runtime dependencies.
+   Create and return new instance of AUv3Root store after first establishing runtime dependencies.
 
    The `AUv3Root` reducer is hosted inside an ``AUv3Instance`` so that its effects are cancelled independently of those
    of any other AUv3 instance running in the same process. The returned store is scoped to the `AUv3Root` domain. It

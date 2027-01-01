@@ -32,23 +32,20 @@ public struct Settings {
 
     public var availableOnAUv3: Bool {
       switch self {
-      case .presets: return true
-      case .fonts: return true
-      case .tuning: return true
-      case .about: return true
-      default: return false
+      case .presets, .fonts, .tuning, .about: true
+      default: false
       }
     }
 
-    public var label: String {
+    nonisolated public func label(isAUv3: Bool) -> String {
       switch self {
-      case .presets: return "Presets"
-      case .fonts: return "Fonts/Tags"
-      case .keys: return "Keys"
-      case .midi: return "MIDI"
-      case .tuning: return "Tuning"
-      case .app: return "App"
-      case .about: return "About"
+      case .presets: "Presets"
+      case .fonts: "Fonts/Tags"
+      case .keys: "Keys"
+      case .midi: "MIDI"
+      case .tuning: "Tuning"
+      case .app: "App"
+      case .about: "About"
       }
     }
   }
@@ -80,6 +77,7 @@ public struct Settings {
     @Shared(.favoriteSymbolName) public var favoriteSymbolName
     @Shared(.hideBuiltinFonts) public var hideBuiltinFonts
     @Shared(.hideEmptyTags) public var hideEmptyTags
+    @Shared(.isAUv3) public var isAUv3
     @Shared(.keyboardSlides) public var keyboardSlides
     @Shared(.keyLabels) public var keyLabels
     @Shared(.midiAutoConnect) public var midiAutoConnect

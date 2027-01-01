@@ -179,7 +179,8 @@ The color scheme can track the device's setting, or it can be fixed to a constan
         }
       }
     }
-    .useColorScheme() // TODO: find better approach for updating colorScheme when colorSchemeBehavior changes
+    // A sheet is its own presentation, so it needs its own preference. Use the draft value to preview the choice live.
+    .preferredColorScheme(store.colorSchemeBehavior.preferredColorScheme)
   }
 
   private func isValidComponentCode(_ value: String) -> Bool {

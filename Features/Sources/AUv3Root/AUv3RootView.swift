@@ -28,8 +28,60 @@ public struct AUv3RootView: View {
 
   public var body: some View {
     VStack(spacing: 0) {
-      listViews
-      controlViews
+      SplitView(
+        store: store.scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit),
+        primary: {
+          SplitView(
+            store: store.scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit),
+            primary: {
+              SoundFontsListView(store: store.scope(state: \.soundFontsList, action: \.soundFontsList))
+            },
+            divider: {
+              HandleDivider(
+                dividerColor: .splitViewHandleBackgroundColor,
+                handleColor: .splitViewHandleBackgroundColor,
+                dotColor: .mainAccentColor,
+                handleLength: 48,
+                handleWidth: 8.0,
+                paddingInsets: 4.0
+              )
+            },
+            secondary: {
+              TagsListView(store: store.scope(state: \.tagsList, action: \.tagsList))
+            }
+          ).splitViewConfiguration(
+            .init(
+              orientation: .vertical,
+              draggableRange: .fixedLength(lowerSpan: 100.0, upperSpan: 100.0),
+              dragToHidePanes: .secondary,
+              doubleClickToClose: .secondary
+            )
+          )
+        },
+        divider: {
+          HandleDivider(
+            dividerColor: .splitViewHandleBackgroundColor,
+            handleColor: .splitViewHandleBackgroundColor,
+            dotColor: .mainAccentColor,
+            handleLength: 48,
+            handleWidth: 8.0,
+            paddingInsets: 4.0
+          )
+        },
+        secondary: {
+          PresetsListView(store: store.scope(state: \.presetsList, action: \.presetsList))
+        }
+      ).splitViewConfiguration(
+        .init(
+          orientation: .horizontal,
+          draggableRange: .fixedLength(lowerSpan: 140.0, upperSpan: 140.0),
+        )
+      )
+      dividerBorderColor
+        .frame(height: dividerSpan)
+      ToolBarView(store: store.scope(state: \.toolBar, action: \.toolBar))
+      dividerBorderColor
+        .frame(height: dividerSpan)
     }
     .padding(0)
     .environment(\.font, FeatureSupport.Font.body)
@@ -37,70 +89,7 @@ public struct AUv3RootView: View {
       await store.send(.onAppear).finish()
     }
     .sheets(store: $store)
-  }
-}
-
-extension AUv3RootView {
-
-  fileprivate var listViews: some View {
-    SplitView(
-      store: store.scope(state: \.fontsAndPresetsSplit, action: \.fontsAndPresetsSplit),
-      primary: {
-        fontsAndTags
-      },
-      divider: {
-        handleDivider
-      },
-      secondary: {
-        PresetsListView(store: store.scope(state: \.presetsList, action: \.presetsList))
-      }
-    ).splitViewConfiguration(
-      .init(
-        orientation: .horizontal,
-        draggableRange: .fixedLength(lowerSpan: 140.0, upperSpan: 140.0),
-      )
-    )
-  }
-
-  fileprivate var fontsAndTags: some View {
-    SplitView(
-      store: store.scope(state: \.fontsAndTagsSplit, action: \.fontsAndTagsSplit),
-      primary: {
-        SoundFontsListView(store: store.scope(state: \.soundFontsList, action: \.soundFontsList))
-      },
-      divider: {
-        handleDivider
-      },
-      secondary: {
-        TagsListView(store: store.scope(state: \.tagsList, action: \.tagsList))
-      }
-    ).splitViewConfiguration(
-      .init(
-        orientation: .vertical,
-        draggableRange: .fixedLength(lowerSpan: 100.0, upperSpan: 100.0),
-        dragToHidePanes: .secondary,
-        doubleClickToClose: .secondary
-      )
-    )
-  }
-
-  fileprivate var handleDivider: some View {
-    HandleDivider(
-      dividerColor: .splitViewHandleBackgroundColor,
-      handleColor: .splitViewHandleBackgroundColor,
-      dotColor: .mainAccentColor,
-      handleLength: 48,
-      handleWidth: 8.0,
-      paddingInsets: 4.0
-    )
-  }
-
-  fileprivate var controlViews: some View {
-    VStack(spacing: 0) {
-      dividerBorderColor
-        .frame(height: dividerSpan)
-      ToolBarView(store: store.scope(state: \.toolBar, action: \.toolBar), isAUv3: true)
-    }
+    .isAUv3(true)
   }
 }
 
@@ -120,8 +109,7 @@ extension View {
       .presetEditorSheet(store.scope(state: \.destination?.presetEditor, action: \.destination.presetEditor))
       .settingsSheet(
         store.scope(state: \.destination?.settings, action: \.destination.settings),
-        showFakeKeyboard: false,
-        isAUv3: true
+        showFakeKeyboard: false
       )
       .soundFontEditorSheet(store.scope(state: \.destination?.soundFontEditor, action: \.destination.soundFontEditor))
       .tagsEditorSheet(store.scope(state: \.destination?.tagsEditor, action: \.destination.tagsEditor))

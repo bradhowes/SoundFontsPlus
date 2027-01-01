@@ -71,7 +71,6 @@ public struct ToolBar {
     public var hasMoreButton: Bool
     @ObservationStateIgnored
     public var helpInfoRestoration: HelpInfoRestoration?
-    @ObservationStateIgnored
     public let isAUv3: Bool
     /// Visibility of the tags list. Bound in `init` to `.auv3TagsListVisible` when running as an AUv3 component so that
     /// each instance has its own value, otherwise to the `UserDefaults`-backed `.tagsListVisible`.

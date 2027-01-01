@@ -154,7 +154,7 @@ public struct AppRootView: View {
       .auv3ControlsTheme(theme)
       .helpInfoViewTag(.effectsPanel)
 
-      ToolBarView(store: store.scope(state: \.toolBar, action: \.toolBar), isAUv3: false)
+      ToolBarView(store: store.scope(state: \.toolBar, action: \.toolBar))
       dividerBorderColor
         .frame(height: dividerSpan)
       if !isTextInputKeyboardVisible {
@@ -167,6 +167,7 @@ public struct AppRootView: View {
     .animation(.smooth, value: isTextInputKeyboardVisible)
     .animation(.smooth, value: store.toolBar.showMoreButtons)
     .environment(\.auv3ControlsTheme, theme)
+    .isAUv3(false)
     .onChange(of: scenePhase) { _, newPhase in
       Task { @MainActor in
         await store.send(.scenePhaseChanged(newPhase)).finish()
@@ -246,8 +247,7 @@ extension View {
       .presetEditorSheet(store.scope(state: \.destination?.presetEditor, action: \.destination.presetEditor))
       .settingsSheet(
         store.scope(state: \.destination?.settings, action: \.destination.settings),
-        showFakeKeyboard: isCompact,
-        isAUv3: false
+        showFakeKeyboard: isCompact
       )
       .soundFontEditorSheet(store.scope(state: \.destination?.soundFontEditor, action: \.destination.soundFontEditor))
       .tagsEditorSheet(store.scope(state: \.destination?.tagsEditor, action: \.destination.tagsEditor))

@@ -20,26 +20,35 @@ public struct SettingsView: View {
   @State private var changingKeyWidth: Bool = false
   @State private var beingDismissed = false
 
-  private let isAUv3: Bool
+  private var isAUv3: Bool { store.sharedState.isAUv3 }
   private var isApp: Bool { !isAUv3 }
   private let showFakeKeyboard: Bool
   private let bundle = Bundle.main
   private let anchor: UnitPoint = .topLeading
 
-  public init(store: StoreOf<Settings>, showFakeKeyboard: Bool, isAUv3: Bool) {
+  public init(store: StoreOf<Settings>, showFakeKeyboard: Bool) {
     self.store = store
     self.showFakeKeyboard = showFakeKeyboard
-    self.isAUv3 = isAUv3
+  }
+
+  private var sectionPicker: some View {
+    Picker("", selection: $store.currentSection.sending(\.currentSectionSelected)) {
+      ForEach(Settings.SectionId.filteredAllCases(isAUv3), id: \.self) {
+        Text($0.label(isAUv3: isAUv3))
+          .lineLimit(1)
+      }
+    }
+    .pickerStyle(.menu)
   }
 
   public var body: some View {
     NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
       ScrollViewReader { scrollViewProxy in
         Form {
-          AboutSection(store: store, isApp: isApp)
-          AppSection(store: store, isApp: isApp)
-          FontsSection(store: store, isApp: isApp)
-          PresetsSection(store: store, isApp: isApp)
+          AboutSection(store: store)
+          AppSection(store: store)
+          FontsSection(store: store)
+          PresetsSection(store: store)
           if isApp {
             KeyboardSection(store: store, showFakeKeyboard: showFakeKeyboard)
             if store.hasMIDI {
@@ -75,13 +84,7 @@ public struct SettingsView: View {
       .navigationTitle("Settings")
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Picker("", selection: $store.currentSection.sending(\.currentSectionSelected)) {
-            ForEach(Settings.SectionId.filteredAllCases(isAUv3), id: \.self) {
-              Text($0.label)
-                .lineLimit(1)
-            }
-          }
-          .pickerStyle(.menu)
+          sectionPicker
         }
         ToolbarItem(placement: .automatic) {
           Button {
@@ -106,6 +109,7 @@ public struct SettingsView: View {
 private struct SettingsSection<Content: View>: View {
   private let id: Settings.SectionId
   private let content: Content
+  @Environment(\.isAUv3) var isAUv3
 
   init(id: Settings.SectionId, @ViewBuilder content: () -> Content) {
     self.id = id
@@ -116,7 +120,7 @@ private struct SettingsSection<Content: View>: View {
     Section {
       content
     } header: {
-      Text(id.label)
+      Text(id.label(isAUv3: isAUv3))
         .id(id)
         .background(
           GeometryReader { proxy in
@@ -140,7 +144,6 @@ private func toggleInfo(_ name: LocalizedStringKey, _ description: () -> Localiz
 
 private struct PresetsSection: View {
   @State var store: StoreOf<Settings>
-  let isApp: Bool
 
   var body: some View {
     SettingsSection(id: .presets) {
@@ -399,12 +402,12 @@ private struct TuningSection: View {
 
 private struct FontsSection: View {
   @State var store: StoreOf<Settings>
-  let isApp: Bool
+  @Environment(\.isAUv3) var isAUv3
 
   var body: some View {
     SettingsSection(id: .fonts) {
       Group {
-        if isApp {
+        if !isAUv3 {
           Toggle(isOn: $store.copyFileWhenInstalling) {
             toggleInfo("Copy SF2 files to app folder on device when adding") {
 """
@@ -438,7 +441,7 @@ Do not show the pre-installed sound fonts when the "All" tag is active.
 
 private struct AppSection: View {
   @State var store: StoreOf<Settings>
-  let isApp: Bool
+  @Environment(\.isAUv3) var isAUv3
 
   var body: some View {
     SettingsSection(id: .app) {
@@ -451,7 +454,7 @@ When active, show in the toolbar the number of voices playing in the synthesizer
 """
           }
         }
-        if isApp {
+        if !isAUv3 {
 #if os(iOS)
           @Binding(store.sharedState.$mixWithOtherApps) var mixWithOtherApps
           Toggle(isOn: $mixWithOtherApps) {
@@ -513,12 +516,12 @@ Removes all installed SF2 files and any customizations — same as reinstalling 
 
 private struct AboutSection: View {
   @State var store: StoreOf<Settings>
-  let isApp: Bool
+  @Environment(\.isAUv3) var isAUv3
 
   var body: some View {
     SettingsSection(id: .about) {
       Group {
-        if isApp {
+        if !isAUv3 {
           HStack {
             Text("View change history")
             Spacer()
@@ -541,7 +544,7 @@ private struct AboutSection: View {
         HStack {
           Text("Version \(Bundle.main.releaseVersionNumber)")
           Spacer()
-          if isApp {
+          if !isAUv3 {
             Button {
               store.send(.reviewAppTapped)
             } label: {
@@ -549,7 +552,7 @@ private struct AboutSection: View {
             }
           }
         }
-        if isApp {
+        if !isAUv3 {
           HStack {
             Text("Contact developer (bradhowes@mac.com)")
             Spacer()
@@ -567,10 +570,10 @@ private struct AboutSection: View {
 
 extension View {
 
-  public func settingsSheet(_ store: Binding<StoreOf<Settings>?>, showFakeKeyboard: Bool, isAUv3: Bool) -> some View {
+  public func settingsSheet(_ store: Binding<StoreOf<Settings>?>, showFakeKeyboard: Bool) -> some View {
     self
       .sheet(item: store) {
-        SettingsView(store: $0, showFakeKeyboard: showFakeKeyboard, isAUv3: isAUv3)
+        SettingsView(store: $0, showFakeKeyboard: showFakeKeyboard)
       }
   }
 }
@@ -589,8 +592,7 @@ extension SettingsView {
         store: Store(initialState: .init()) {
           Settings()
         },
-        showFakeKeyboard: false,
-        isAUv3: false
+        showFakeKeyboard: false
       )
     }
   }

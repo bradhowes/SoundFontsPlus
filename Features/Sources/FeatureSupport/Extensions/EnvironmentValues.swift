@@ -6,6 +6,7 @@ extension EnvironmentValues {
   @Entry public var compactKeyboardPanelHeightScaling: Double = 0.5
   @Entry public var maxKeyboardPanelHeight: Double = 200.0
   @Entry public var controlSpacing: Double = 8.0
+  @Entry public var isAUv3: Bool = false
 }
 
 extension View {
@@ -20,5 +21,9 @@ extension View {
 
   public func controlSpacing(_ value: Double) -> some View {
     environment(\.controlSpacing, value)
+  }
+
+  public func isAUv3(_ value: Bool) -> some View {
+    environment(\.isAUv3, value)
   }
 }
