@@ -13,7 +13,6 @@ import Tagged
 
 private let log: Logger = .init(category: "appDatabase")
 
-// swiftlint:disable:next function_body_length
 public func appDatabase(
   fonts: [SF2ResourceTag] = SF2ResourceTag.allCases,
   loadAllPresets: Bool = true,
@@ -21,20 +20,71 @@ public func appDatabase(
   seeder: ((Database) throws -> Void)? = nil
 ) throws -> any DatabaseWriter {
   @Dependency(\.context) var context
-  @Dependency(\.fileManager) var fileManager
-  @Shared(.sqlContentionTimeout) var sqlContentionTimeout
-
-  var database: any DatabaseWriter
-  var configuration = GRDB.Configuration()
 
   log.info("appDatabase BEGIN - fonts: \(fonts) loadAllPresets: \(loadAllPresets)")
+
+  let configuration = configure(context, readOnly: readOnly)
+  let database = try openDatabase(context, configuration: configuration)
+
+  try performMigrations(
+    database,
+    fonts: fonts,
+    limitedLoading: context == .test && loadAllPresets == false,
+    seeder: seeder
+  )
+
+  return database
+}
+
+private func openDatabase(_ context: DependencyContext, configuration: GRDB.Configuration) throws -> any DatabaseWriter {
+  if context == .live {
+    @Dependency(\.fileManager) var fileManager
+
+    let databaseURL: URL = fileManager.databaseFileURL()
+    let coordinator = NSFileCoordinator(filePresenter: nil)
+    var dbPool: DatabasePool?
+    var coordinatorError: NSError?
+    var dbError: (any Error)?
+
+    if false { // TODO: remove when no longer needed during development
+      try? fileManager.removeItem(databaseURL)
+      try? fileManager.removeItem(fileManager.fontFilesDirectory())
+      _ = fileManager.fontFilesDirectory()
+    }
+
+    unsafe coordinator.coordinate(writingItemAt: databaseURL, options: .forMerging, error: &coordinatorError) { url in
+      do {
+        log.info("opening \(url)")
+        dbPool = try DatabasePool(path: url.path(percentEncoded: false), configuration: configuration)
+      } catch {
+        dbError = error
+      }
+    }
+
+    if let error = dbError ?? coordinatorError {
+      throw error
+    } else if let dbPool {
+      // Keep `@FetchAll` / `@FetchOne` observations in sync with changes made by other processes.
+      try CrossProcessChangeObserver.install(in: dbPool)
+      return dbPool
+    } else {
+      fatalError("Failed to create DatabasePool instance")
+    }
+  } else {
+    // In-memory database for testing and previews (no sharing)
+    return try DatabaseQueue(configuration: configuration)
+  }
+}
+
+private func configure(_ context: DependencyContext, readOnly: Bool) -> GRDB.Configuration {
+  var configuration = GRDB.Configuration()
 
   configuration.foreignKeysEnabled = true
   configuration.readonly = readOnly
 
   if !ProcessInfo.processInfo.isOnGithub {
-
     if context == .live {
+      @Shared(.sqlContentionTimeout) var sqlContentionTimeout
       // Automatically handle any SQL access contention as long as it can be handled in `sqlContentionTimeout` seconds.
       configuration.busyMode = .timeout(sqlContentionTimeout)
       // Enable suspend notification processing.
@@ -63,50 +113,7 @@ public func appDatabase(
     }
   }
 
-  if context == .live {
-    let databaseURL: URL = fileManager.databaseFileURL()
-    let coordinator = NSFileCoordinator(filePresenter: nil)
-    var dbPool: DatabasePool?
-    var coordinatorError: NSError?
-    var dbError: (any Error)?
-
-    if false { // TODO: remove when no longer needed during development
-      try? fileManager.removeItem(databaseURL)
-      try? fileManager.removeItem(fileManager.fontFilesDirectory())
-      _ = fileManager.fontFilesDirectory()
-    }
-
-    unsafe coordinator.coordinate(writingItemAt: databaseURL, options: .forMerging, error: &coordinatorError) { url in
-      do {
-        log.info("opening \(url)")
-        dbPool = try DatabasePool(path: url.path(percentEncoded: false), configuration: configuration)
-      } catch {
-        dbError = error
-      }
-    }
-
-    if let error = dbError ?? coordinatorError {
-      throw error
-    } else if let dbPool {
-      database = dbPool
-      // Keep `@FetchAll` / `@FetchOne` observations in sync with changes made by other processes.
-      try CrossProcessChangeObserver.install(in: dbPool)
-    } else {
-      fatalError("Failed to create DatabasePool instance")
-    }
-  } else {
-    // In-memory database for testing and previews (no sharing)
-    database = try DatabaseQueue(configuration: configuration)
-  }
-
-  try performMigrations(
-    database,
-    fonts: fonts,
-    limitedLoading: context == .test && loadAllPresets == false,
-    seeder: seeder
-  )
-
-  return database
+  return configuration
 }
 
 public func previewDatabase(
